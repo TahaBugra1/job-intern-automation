@@ -1,0 +1,31 @@
+# Local configuration and confidential material
+.env
+.env.*
+!.env.example
+.npmrc
+secrets/
+private-data/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local Claude Code settings. Keep shared .claude/settings.json visible.
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
+.mcp.json
+
+# Generated files and local storage
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+*.tsbuildinfo
+*.log
+*.sqlite
+*.sqlite-*
+.pgdata/
+.DS_Store
+Thumbs.db
