@@ -18,6 +18,7 @@ CLAUDE.local.md
 
 # Generated files and local storage
 node_modules/
+apps/api/src/generated/
 dist/
 build/
 coverage/
