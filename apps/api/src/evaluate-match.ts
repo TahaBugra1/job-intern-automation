@@ -1,12 +1,9 @@
+import type { Condition } from './campaign-input.js';
 import { simplify } from './office-key.js';
 import type { CompanyRecord } from './sample-company-source.js';
 
 type Attributes = CompanyRecord['attributes'];
 type Value = NonNullable<Attributes[string]>;
-
-export type Condition = { key: string; required: boolean } & (
-  { operator: 'gte'; value: number } | { operator: 'eq'; value: boolean }
-);
 
 export interface CompanyFacts {
   sector: string;

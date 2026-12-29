@@ -73,6 +73,8 @@ model Campaign {
   conditions  Json
   /// Most new companies one search may add, not a cap on the campaign's total.
   resultLimit Int              @default(25)
+  /// Campaigns older than this column have the time of its migration.
+  createdAt   DateTime         @default(now())
   results     CampaignResult[]
 }
 

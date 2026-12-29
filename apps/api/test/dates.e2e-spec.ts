@@ -66,11 +66,11 @@ describe.each([
   it('default to the current instant', async () => {
     const { id: sourceRecordPk, companyId } =
       await prisma.sourceRecord.findFirstOrThrow();
+
+    const before = Date.now();
     const { id: campaignId } = await prisma.campaign.create({
       data: { name: 'Staj', cities: [], sectors: [], conditions: [] },
     });
-
-    const before = Date.now();
     await prisma.sourceRecordIdentityConflict.createMany({
       data: [{ sourceRecordPk, incomingScheme: 's', incomingValue: '1' }],
     });
@@ -87,10 +87,15 @@ describe.each([
     });
     const after = Date.now();
 
+    const campaign = await otherSession.campaign.findFirstOrThrow();
     const conflict =
       await otherSession.sourceRecordIdentityConflict.findFirstOrThrow();
     const result = await otherSession.campaignResult.findFirstOrThrow();
-    for (const date of [conflict.detectedAt, result.createdAt]) {
+    for (const date of [
+      campaign.createdAt,
+      conflict.detectedAt,
+      result.createdAt,
+    ]) {
       expect(date.getTime()).toBeGreaterThanOrEqual(before);
       expect(date.getTime()).toBeLessThanOrEqual(after);
     }

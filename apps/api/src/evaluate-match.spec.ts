@@ -1,8 +1,5 @@
-import {
-  type CompanyFacts,
-  type Condition,
-  evaluateMatch,
-} from './evaluate-match.js';
+import type { Condition } from './campaign-input.js';
+import { type CompanyFacts, evaluateMatch } from './evaluate-match.js';
 import { SampleCompanySource } from './sample-company-source.js';
 
 const tenEngineers: Condition = {
