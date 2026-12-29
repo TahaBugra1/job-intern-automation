@@ -116,7 +116,8 @@ export class SampleCompanySource {
     private readonly records: readonly CompanyRecord[] = SAMPLE_RECORDS,
   ) {}
 
-  findAll(): readonly CompanyRecord[] {
+  // Asynchronous, as a live source will be.
+  async findAll(): Promise<readonly CompanyRecord[]> {
     return this.records;
   }
 }

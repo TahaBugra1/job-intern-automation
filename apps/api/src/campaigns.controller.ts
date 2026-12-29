@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   NotFoundException,
   Param,
   Post,
@@ -9,10 +10,14 @@ import {
 import { z } from 'zod';
 import { createCampaignSchema, type CreateCampaign } from './campaign-input.js';
 import { PrismaService } from './prisma.service.js';
+import { SearchService } from './search.service.js';
 
 @Controller('campaigns')
 export class CampaignsController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly searchService: SearchService,
+  ) {}
 
   @Post()
   create(@Body({ schema: createCampaignSchema }) input: CreateCampaign) {
@@ -32,5 +37,16 @@ export class CampaignsController {
     const campaign = await this.prisma.campaign.findUnique({ where: { id } });
     if (!campaign) throw new NotFoundException('Campaign not found');
     return campaign;
+  }
+
+  @Post(':id/searches')
+  @HttpCode(200)
+  search(@Param('id', { schema: z.uuid() }) id: string) {
+    return this.searchService.search(id);
+  }
+
+  @Get(':id/results')
+  results(@Param('id', { schema: z.uuid() }) id: string) {
+    return this.searchService.results(id);
   }
 }

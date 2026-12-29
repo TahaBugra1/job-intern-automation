@@ -11,8 +11,12 @@ import type { Request } from 'express';
 // about PUT, PATCH and DELETE, so only POST needs this rule.
 const onlyJsonPosts: CanActivate = {
   canActivate(context) {
-    const request = context.switchToHttp().getRequest<Request>();
-    if (request.method === 'POST' && !request.is('json')) {
+    const { method, headers } = context.switchToHttp().getRequest<Request>();
+    // Not request.is(), which finds no type when there is no body.
+    const isJson = /^application\/json\s*(;|$)/i.test(
+      headers['content-type'] ?? '',
+    );
+    if (method === 'POST' && !isJson) {
       throw new UnsupportedMediaTypeException('Send application/json');
     }
     return true;

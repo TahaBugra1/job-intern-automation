@@ -3,8 +3,8 @@ import {
   SampleCompanySource,
 } from './sample-company-source.js';
 
-describe('SampleCompanySource', () => {
-  const records = new SampleCompanySource().findAll();
+describe('SampleCompanySource', async () => {
+  const records = await new SampleCompanySource().findAll();
 
   it('lists one company under two spellings, sources and cities', () => {
     const sameCompany = records.filter(
@@ -74,9 +74,9 @@ describe('SampleCompanySource', () => {
     }
   });
 
-  it('returns only the records it was given', () => {
+  it('returns only the records it was given', async () => {
     const [first] = records;
 
-    expect(new SampleCompanySource([first]).findAll()).toEqual([first]);
+    expect(await new SampleCompanySource([first]).findAll()).toEqual([first]);
   });
 });

@@ -207,11 +207,11 @@ describe('evaluateMatch', () => {
     ['a-4', 'needs verification'], // unknown engineer count
     ['b-3', 'does not fit'], // another city
     ['b-4', 'does not fit'], // another sector
-  ])('decides that sample record %s %s', (id, expected) => {
-    const { sector, offices, attributes, identifier } =
-      new SampleCompanySource()
-        .findAll()
-        .find((record) => record.externalRecordId === id)!;
+  ])('decides that sample record %s %s', async (id, expected) => {
+    const records = await new SampleCompanySource().findAll();
+    const { sector, offices, attributes, identifier } = records.find(
+      (record) => record.externalRecordId === id,
+    )!;
 
     const match = evaluateMatch(campaign(tenEngineers), {
       sector,
