@@ -9,7 +9,7 @@ export function officeKey({
   return `${simplify(city)}|${simplify(address ?? '')}`;
 }
 
-function simplify(text: string): string {
+export function simplify(text: string): string {
   return (
     text
       .toLowerCase()
