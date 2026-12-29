@@ -232,6 +232,17 @@ describe('campaigns', () => {
     await screen.findByRole('heading', { name: 'Staj' });
   });
 
+  it('show the same one in a reopened page, even if a newer one exists by then', async () => {
+    const { close } = open();
+    await screen.findByRole('heading', { name: 'Staj' });
+
+    close();
+    campaigns = [{ ...fullTime, id: 'newer', name: 'Daha yeni' }, ...campaigns];
+    open();
+
+    await screen.findByRole('heading', { name: 'Staj' });
+  });
+
   it('never show an answer that belongs to another one', async () => {
     const late = Promise.withResolvers<unknown>();
     answers['GET /api/campaigns/internship/results'] = () => late.promise;
@@ -274,9 +285,9 @@ describe('a new campaign', () => {
     );
   });
 
-  it('is open even if another campaign was chosen before', async () => {
+  it('is open even if another campaign was chosen before, also in a reopened page', async () => {
     campaigns = [internship, fullTime];
-    const { user } = open();
+    const { user, close } = open();
     await user.selectOptions(await pick(), 'full-time');
     await user.click(screen.getByText('Yeni kampanya'));
     await fill(user, valid);
@@ -284,6 +295,10 @@ describe('a new campaign', () => {
 
     await screen.findByRole('heading', { name: 'Yaz stajı' });
     expect(screen.queryByRole('heading', { name: 'Tam zamanlı' })).toBeNull();
+
+    close();
+    open();
+    await screen.findByRole('heading', { name: 'Yaz stajı' });
   });
 
   it('has the conditions that were filled in', async () => {
@@ -705,19 +720,23 @@ describe('the shortlist', () => {
     expect((await panel()).textContent).toMatch(/eski açık bir sekme/i);
   });
 
-  describe('when the campaign is changed', () => {
+  describe('before changes to it are lost', () => {
+    type Step = (user: UserEvent) => Promise<void>;
     // Stands in for the dialog of the browser, which jsdom does not have.
     const ask = vi.fn<(question?: string) => boolean>();
-    const add = async (user: UserEvent) => user.click(await checkbox('B'));
-    const remove = async (user: UserEvent) => user.click(await checkbox('A'));
+    // The browser asks before it closes or reloads a page that cancels this event.
+    const browserAsks = () =>
+      !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 
-    beforeEach(() => {
-      shortlists.internship = ['id-A'];
-      ask.mockReset();
-      vi.stubGlobal('confirm', ask);
-    });
+    const add: Step = async (user) => user.click(await checkbox('B'));
+    const remove: Step = async (user) => user.click(await checkbox('A'));
+    const create: Step = async (user) => {
+      await user.click(await screen.findByText('Yeni kampanya'));
+      await fill(user, valid);
+      await user.click(await button('Kampanyayı oluştur'));
+    };
 
-    it.each<[string, (user: UserEvent) => Promise<void>, boolean[]]>([
+    const unsaved: [string, Step, boolean[]][] = [
       ['a company was added', add, [true, true, false]],
       ['a saved company was removed', remove, [false, false, false]],
       [
@@ -738,41 +757,17 @@ describe('the shortlist', () => {
         },
         [true, true, false],
       ],
-    ])(
-      'asks first if %s, and nothing changes when the user declines',
-      async (_, change, selection) => {
-        const { user } = open();
-        await change(user);
-        ask.mockReturnValue(false);
-
-        await user.selectOptions(await pick(), 'full-time');
-        await settle();
-
-        expect(ask.mock.calls).toEqual([
-          [expect.stringContaining('kaydedilmemiş değişiklik')],
-        ]);
-        await screen.findByRole('heading', { name: 'Staj' });
-        expect((await pick()).value).toBe('internship');
-        expect(await ticked()).toEqual(selection);
-      },
-    );
-
-    it('opens the other one when the user agrees, and drops the changes', async () => {
-      const { user } = open();
-      await add(user);
-      ask.mockReturnValue(true);
-
-      await user.selectOptions(await pick(), 'full-time');
-      await screen.findByRole('heading', { name: 'Tam zamanlı' });
-
-      // Nothing is unsaved over there, so the way back needs no question.
-      await user.selectOptions(await pick(), 'internship');
-      expect(await ticked()).toEqual([true, false, false]);
-      expect(ask).toHaveBeenCalledTimes(1);
-      expect(bodiesOf(PUT)).toEqual([]);
-    });
-
-    it.each<[string, (user: UserEvent) => Promise<void>]>([
+      [
+        'saving is still running',
+        async (user) => {
+          answers[PUT] = () => new Promise(() => {});
+          await add(user);
+          await user.click(await button(save));
+        },
+        [true, true, false],
+      ],
+    ];
+    const asSaved: [string, Step][] = [
       ['nothing was changed', async () => {}],
       [
         'a change was taken back',
@@ -789,55 +784,143 @@ describe('the shortlist', () => {
           await within(await panel()).findByText(/^B/);
         },
       ],
-    ])('does not ask if %s', async (_, change) => {
-      const { user } = open();
-      await ticked();
-      await change(user);
+    ];
 
-      await user.selectOptions(await pick(), 'full-time');
-
-      await screen.findByRole('heading', { name: 'Tam zamanlı' });
-      expect(ask).not.toHaveBeenCalled();
+    beforeEach(() => {
+      shortlists.internship = ['id-A'];
+      ask.mockReset();
+      vi.stubGlobal('confirm', ask);
     });
 
-    it.each([
-      [true, 'Yaz stajı'],
-      [false, 'Staj'],
-    ])(
-      'asks before a new one opens (agreed: %s), and a reopened page shows the same',
-      async (agreed, shown) => {
-        const { user, close } = open();
+    describe.each<[string, Step, string, RegExp]>([
+      [
+        'another campaign is chosen',
+        async (user) => user.selectOptions(await pick(), 'full-time'),
+        'Tam zamanlı',
+        /kaydedilmemiş değişiklik.*geçmek istiyor musun/,
+      ],
+      [
+        'a new campaign is created',
+        create,
+        'Yaz stajı',
+        /kaydedilmemiş değişiklik.*oluşturmak istiyor musun/,
+      ],
+    ])('when %s', (_, leave, next, question) => {
+      it.each(unsaved)(
+        'asks first if %s, and nothing happens when the user declines',
+        async (_, change, selection) => {
+          const { user } = open();
+          await change(user);
+          ask.mockReturnValue(false);
+
+          await leave(user);
+          await settle();
+
+          expect(bodiesOf('POST /api/campaigns')).toEqual([]);
+          expect(ask.mock.calls).toEqual([[expect.stringMatching(question)]]);
+          await screen.findByRole('heading', { name: 'Staj' });
+          expect((await pick()).value).toBe('internship');
+          expect(await ticked()).toEqual(selection);
+        },
+      );
+
+      it('goes on when the user agrees, and drops the changes', async () => {
+        const { user } = open();
         await add(user);
-        await user.click(screen.getByText('Yeni kampanya'));
-        await fill(user, valid);
-        ask.mockReturnValue(agreed);
-        await user.click(await button('Kampanyayı oluştur'));
+        ask.mockReturnValue(true);
 
-        // It was created either way.
-        await screen.findByRole('option', { name: /Yaz stajı/ });
+        await leave(user);
+        await screen.findByRole('heading', { name: next });
+
+        // Nothing is unsaved over there, so leaving it needs no question.
+        expect(browserAsks()).toBe(false);
+        await user.selectOptions(await pick(), 'internship');
+        expect(await ticked()).toEqual([true, false, false]);
         expect(ask).toHaveBeenCalledTimes(1);
-        await screen.findByRole('heading', { name: shown });
+        expect(bodiesOf(PUT)).toEqual([]);
+      });
 
-        close();
-        open();
-        await screen.findByRole('heading', { name: shown });
-      },
-    );
+      it.each(asSaved)('does not ask if %s', async (_, change) => {
+        const { user } = open();
+        await ticked();
+        await change(user);
 
-    it('asks about changes made while the new one was being created', async () => {
+        await leave(user);
+
+        await screen.findByRole('heading', { name: next });
+        expect(ask).not.toHaveBeenCalled();
+      });
+    });
+
+    it('lets the user save them first and then create the campaign as typed', async () => {
+      const { user } = open();
+      await add(user);
+      ask.mockReturnValue(false);
+      await create(user);
+
+      await user.click(await button(save));
+      await within(await panel()).findByText(/^B/);
+      await user.click(await button('Kampanyayı oluştur'));
+
+      await screen.findByRole('heading', { name: 'Yaz stajı' });
+      expect(bodiesOf('POST /api/campaigns')).toHaveLength(1);
+      expect(ask).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps them when the new campaign cannot be created, and asks again', async () => {
+      answers['POST /api/campaigns'] = unreachable;
+      const { user } = open();
+      await add(user);
+      ask.mockReturnValue(true);
+      await create(user);
+
+      expect(await alertText()).toContain('Kampanya oluşturulamadı.');
+      await screen.findByRole('heading', { name: 'Staj' });
+      await user.click(await checkbox('C'));
+      expect(await ticked()).toEqual([true, true, true]);
+
+      await user.click(await button('Kampanyayı oluştur'));
+      expect(ask).toHaveBeenCalledTimes(2);
+    });
+
+    // The question comes before the request. Later changes would be lost without one.
+    it('allows no changes while a new campaign is being created', async () => {
       const answer = Promise.withResolvers<unknown>();
       answers['POST /api/campaigns'] = () => answer.promise;
       const { user } = open();
-      await user.click(await screen.findByText('Yeni kampanya'));
-      await fill(user, valid);
-      await user.click(await button('Kampanyayı oluştur'));
+      await ticked();
+      await create(user);
+      await button('Oluşturuluyor…');
+
       await add(user);
+      expect(await ticked()).toEqual([true, false, false]);
 
+      results.new = [];
+      shortlists.new = [];
       answer.resolve({ ...fullTime, id: 'new', name: 'Yaz stajı' });
-
-      await screen.findByRole('option', { name: /Yaz stajı/ });
-      expect(ask).toHaveBeenCalledTimes(1);
-      expect(await ticked()).toEqual([true, true, false]);
+      await screen.findByRole('heading', { name: 'Yaz stajı' });
+      expect(ask).not.toHaveBeenCalled();
     });
+
+    it.each(unsaved)(
+      'makes the browser ask before the page closes if %s',
+      async (_, change) => {
+        const { user } = open();
+        await change(user);
+
+        expect(browserAsks()).toBe(true);
+      },
+    );
+
+    it.each(asSaved)(
+      'does not make the browser ask before the page closes if %s',
+      async (_, change) => {
+        const { user } = open();
+        await ticked();
+        await change(user);
+
+        expect(browserAsks()).toBe(false);
+      },
+    );
   });
 });

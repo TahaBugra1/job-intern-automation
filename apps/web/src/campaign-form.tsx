@@ -1,20 +1,17 @@
 import type { SubmitEvent } from 'react';
 import type { Condition, CreateCampaign } from '../../api/src/campaign-input';
-import { type Campaign, createCampaign } from './api';
-import { useRequest } from './use-request';
 
 interface Props {
   open: boolean;
-  onCreated: (campaign: Campaign) => void;
+  pending: boolean;
+  error?: string;
+  onSubmit: (input: CreateCampaign) => void;
 }
 
-export function CampaignForm({ open, onCreated }: Props) {
-  const { pending, error, run } = useRequest('Kampanya oluşturulamadı.');
-
+export function CampaignForm({ open, pending, error, onSubmit }: Props) {
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const input = readForm(new FormData(event.currentTarget));
-    void run(async () => onCreated(await createCampaign(input)));
+    onSubmit(readForm(new FormData(event.currentTarget)));
   };
 
   // The browser checks the fields before it submits, and the API checks them again.

@@ -14,11 +14,14 @@ import { describeCondition } from './wording';
 
 interface Props {
   campaign: Campaign;
+  // While a new campaign is being created. The user was asked about unsaved changes
+  // before that, so none may be added until the new campaign opens.
+  locked: boolean;
   // Kept up to date here, so that the page can ask before it opens another campaign.
   unsavedRef: RefObject<boolean>;
 }
 
-export function CampaignView({ campaign, unsavedRef }: Props) {
+export function CampaignView({ campaign, locked, unsavedRef }: Props) {
   const { id } = campaign;
   const [found, setFound] = useState<SearchSummary>();
   const [results, setResults] = useState<CompanyList>();
@@ -29,7 +32,7 @@ export function CampaignView({ campaign, unsavedRef }: Props) {
   const searching = useRequest('Arama tamamlanamadı.');
   const saving = useRequest('Kısa liste kaydedilemedi.');
   // One request at a time, so that no late answer replaces a newer one.
-  const busy = loading.pending || searching.pending || saving.pending;
+  const busy = locked || loading.pending || searching.pending || saving.pending;
 
   const load = useCallback(
     () =>
@@ -59,6 +62,13 @@ export function CampaignView({ campaign, unsavedRef }: Props) {
   useEffect(() => {
     unsavedRef.current = unsaved;
   }, [unsavedRef, unsaved]);
+  // Makes the browser ask, in its own words, before it closes or reloads the page.
+  useEffect(() => {
+    if (!unsaved) return;
+    const cancel = (event: Event) => event.preventDefault();
+    window.addEventListener('beforeunload', cancel);
+    return () => window.removeEventListener('beforeunload', cancel);
+  }, [unsaved]);
 
   const toggle = (companyId: string) =>
     setDraft(selected.symmetricDifference(new Set([companyId])));

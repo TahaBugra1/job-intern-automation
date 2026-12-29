@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type Campaign, getCampaigns } from './api';
+import type { CreateCampaign } from '../../api/src/campaign-input';
+import { type Campaign, createCampaign, getCampaigns } from './api';
 import { CampaignForm } from './campaign-form';
 import { CampaignView } from './campaign-view';
 import { useRequest } from './use-request';
@@ -13,9 +14,10 @@ export function App() {
     () => localStorage.getItem(LAST_CAMPAIGN) ?? undefined,
   );
   // Whether the open campaign has changes in its shortlist that are not saved. A ref,
-  // because a new campaign opens later, when its answer arrives.
+  // because it is only read when the user does something.
   const unsavedRef = useRef(false);
   const { error, run } = useRequest('Kampanyalar yüklenemedi.');
+  const creating = useRequest('Kampanya oluşturulamadı.');
 
   const load = useCallback(
     () =>
@@ -34,13 +36,27 @@ export function App() {
     if (chosenId) localStorage.setItem(LAST_CAMPAIGN, chosenId);
   }, [chosenId]);
 
+  // Opening another campaign drops the changes that are not saved in this one.
+  const mayDropChanges = (question: string) =>
+    !unsavedRef.current ||
+    confirm(`Kısa listede kaydedilmemiş değişiklik var. ${question}`);
+
   const choose = (id: string) => {
-    const stay =
-      unsavedRef.current &&
-      !confirm(
-        'Kısa listede kaydedilmemiş değişiklik var. Başka kampanyaya geçersen kaybolur. Yine de geçmek istiyor musun?',
-      );
-    if (!stay) setChosenId(id);
+    const agreed = mayDropChanges(
+      'Başka kampanyaya geçersen kaybolur. Yine de geçmek istiyor musun?',
+    );
+    if (agreed) setChosenId(id);
+  };
+  const create = (input: CreateCampaign) => {
+    const agreed = mayDropChanges(
+      'Yeni kampanya oluşturursan kaybolur. Yine de oluşturmak istiyor musun?',
+    );
+    if (!agreed) return;
+    void creating.run(async () => {
+      const created = await createCampaign(input);
+      setCampaigns((before = []) => [created, ...before]);
+      setChosenId(created.id);
+    });
   };
   const campaign = campaigns?.find(({ id }) => id === chosenId);
 
@@ -81,10 +97,9 @@ export function App() {
             <CampaignForm
               key={campaigns.length}
               open={!campaign}
-              onCreated={(created) => {
-                setCampaigns([created, ...campaigns]);
-                choose(created.id);
-              }}
+              pending={creating.pending}
+              error={creating.error}
+              onSubmit={create}
             />
           </section>
         )}
@@ -93,6 +108,7 @@ export function App() {
           <CampaignView
             key={campaign.id}
             campaign={campaign}
+            locked={creating.pending}
             unsavedRef={unsavedRef}
           />
         )}
