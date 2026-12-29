@@ -6,17 +6,25 @@ import {
   NotFoundException,
   Param,
   Post,
+  Put,
 } from '@nestjs/common';
 import { z } from 'zod';
-import { createCampaignSchema, type CreateCampaign } from './campaign-input.js';
+import {
+  createCampaignSchema,
+  type CreateCampaign,
+  type Shortlist,
+  shortlistSchema,
+} from './campaign-input.js';
 import { PrismaService } from './prisma.service.js';
 import { SearchService } from './search.service.js';
+import { ShortlistService } from './shortlist.service.js';
 
 @Controller('campaigns')
 export class CampaignsController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly searchService: SearchService,
+    private readonly shortlistService: ShortlistService,
   ) {}
 
   @Post()
@@ -48,5 +56,19 @@ export class CampaignsController {
   @Get(':id/results')
   results(@Param('id', { schema: z.uuid() }) id: string) {
     return this.searchService.results(id);
+  }
+
+  @Get(':id/shortlist')
+  shortlist(@Param('id', { schema: z.uuid() }) id: string) {
+    return this.searchService.results(id, { onlyShortlisted: true });
+  }
+
+  @Put(':id/shortlist')
+  async replaceShortlist(
+    @Param('id', { schema: z.uuid() }) id: string,
+    @Body({ schema: shortlistSchema }) { companyIds }: Shortlist,
+  ) {
+    await this.shortlistService.replace(id, companyIds);
+    return this.shortlist(id);
   }
 }

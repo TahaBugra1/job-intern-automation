@@ -26,3 +26,8 @@ export const createCampaignSchema = z.strictObject({
   resultLimit: z.int().min(1).max(100).optional(),
 });
 export type CreateCampaign = z.infer<typeof createCampaignSchema>;
+
+export const shortlistSchema = z.strictObject({
+  companyIds: z.array(z.uuid()),
+});
+export type Shortlist = z.infer<typeof shortlistSchema>;

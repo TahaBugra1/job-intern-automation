@@ -72,11 +72,12 @@ export class SearchService {
     }
   }
 
-  async results(campaignId: string) {
+  async results(campaignId: string, { onlyShortlisted = false } = {}) {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },
       select: {
         results: {
+          where: onlyShortlisted ? { shortlistItem: { isNot: null } } : {},
           orderBy: { companyId: 'asc' },
           include: {
             shortlistItem: true,
