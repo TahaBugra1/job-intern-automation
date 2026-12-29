@@ -1,0 +1,14 @@
+# Only what is listed here reaches the build, so .env and other private files in the repo
+# root stay out of every image layer.
+*
+!apps/
+!package.json
+!package-lock.json
+
+**/.env*
+**/node_modules/
+**/dist/
+# With a stale one, tsc would take the code as compiled already and write nothing.
+**/*.tsbuildinfo
+apps/api/src/generated/
+apps/api/test/
