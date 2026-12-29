@@ -4,7 +4,7 @@
 
 - Ürün hedefleri ve ilk altı kabul testi için gerektiğinde `docs/MVP.md` dosyasını oku.
 - İlk teslim, tek kullanıcının yerelde kampanya oluşturması, örnek şirketleri kaynaklarıyla görmesi ve kalıcı bir kısa liste hazırlamasıdır. Sonraki aşamaları aynı değişikliğe dahil etme.
-- Önerilen başlangıç mimarisi tek repoda TypeScript, NestJS, React/Vite ve Prisma/PostgreSQL. `apps/api` NestJS iskeleti ve Prisma/PostgreSQL altyapısı kuruldu; React/Vite arayüzü henüz yok. Mevcut dosyalar öneriyle çelişirse farkı bildir.
+- Önerilen başlangıç mimarisi tek repoda TypeScript, NestJS, React/Vite ve Prisma/PostgreSQL. API (`apps/api`) ve tek ekranlı arayüz (`apps/web`) kuruldu; API'nin derlenmiş arayüzü sunması henüz yok. Mevcut dosyalar öneriyle çelişirse farkı bildir.
 - Ülke, üniversite, staj koşulları ve tarihleri kampanya verisidir. İş mantığına sabitleme.
 
 ## Değişiklik sınırları
@@ -35,4 +35,8 @@
 - Lint: `npm run lint -w apps/api` (oxlint)
 - Build: `npm run build -w apps/api`
 - Derlenmiş API: `node apps/api/dist/main.js` (`127.0.0.1:$PORT`, varsayılan 3000; veritabanı kapalıysa açılmaz)
+- Web arayüzü: `npm run dev -w apps/web` (`http://localhost:5173`; API ayrıca çalışmalı. `/api` isteklerini `127.0.0.1:$PORT` adresine iletir, varsayılan 3000. `PORT` yalnız ortam değişkeninden okunur, `.env` dosyasından okunmaz)
+- Web testleri: `npm test -w apps/web` (API ve veritabanı gerekmez)
+- Web lint: `npm run lint -w apps/web`
+- Web build: `npm run build -w apps/web` (tip kontrolü dahil). Derlenmiş sayfa: `npm run preview -w apps/web` (`http://localhost:4173`; API ayrıca çalışmalı)
 - Not: API ESM'dir. Göreli importlar `.js` ile biter, testler Vitest ile çalışır. Prisma paketleri 7.10.1'e sabittir; `prisma` için `latest` etiketi 8.x'tir.

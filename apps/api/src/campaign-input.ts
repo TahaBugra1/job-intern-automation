@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// The web app is meant to use these rules too, so keep NestJS and Prisma out of here.
+// The web app imports types from here, so keep NestJS and Prisma out.
 
 const text = z
   .string()

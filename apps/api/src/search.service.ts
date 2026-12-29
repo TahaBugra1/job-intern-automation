@@ -86,6 +86,7 @@ export class SearchService {
                 id: true,
                 name: true,
                 sector: true,
+                identifierScheme: true,
                 offices: {
                   select: { city: true, address: true },
                   orderBy: { officeKey: 'asc' },
@@ -108,7 +109,8 @@ export class SearchService {
     if (!campaign) throw new NotFoundException('Campaign not found');
 
     const results = campaign.results.map((result) => {
-      const { offices, sourceRecords, ...company } = result.company;
+      const { identifierScheme, offices, sourceRecords, ...company } =
+        result.company;
       // Looked up now, because the result may be older than the conflict.
       const identityConflict = hasConflict(sourceRecords);
       return {
@@ -122,6 +124,7 @@ export class SearchService {
         matchReasons: result.matchReasons,
         unknownConditions: result.unknownConditions,
         verificationRequired: result.verificationRequired || identityConflict,
+        identityKnown: identifierScheme !== null,
         identityConflict,
         shortlisted: result.shortlistItem !== null,
       };

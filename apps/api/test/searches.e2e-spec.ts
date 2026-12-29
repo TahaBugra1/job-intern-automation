@@ -140,7 +140,11 @@ describe('searches and results of a campaign', () => {
         total: 4,
         results: [
           // No identity.
-          { company: { name: 'Örnek Bulut' }, verificationRequired: true },
+          {
+            company: { name: 'Örnek Bulut' },
+            identityKnown: false,
+            verificationRequired: true,
+          },
           // No job posting.
           { company: { name: 'Örnek Mobil' }, verificationRequired: false },
           {
@@ -738,6 +742,7 @@ describe('searches and results of a campaign', () => {
             ],
             unknownConditions: [{ condition: jobPosting, values: [] }],
             verificationRequired: false,
+            identityKnown: true,
             identityConflict: false,
             shortlisted: false,
           },
