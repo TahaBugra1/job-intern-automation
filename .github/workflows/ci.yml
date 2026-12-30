@@ -50,3 +50,9 @@ jobs:
           cp .env.example .env
           docker compose up -d --wait db
           npm run test:e2e -w apps/api
+
+      # Also starts the image, because one that builds can still fail to run.
+      - name: Docker image
+        run: |
+          docker compose build
+          docker compose up -d --wait || { docker compose logs app; exit 1; }
