@@ -4,7 +4,7 @@
 
 - Ürün hedefleri ve ilk altı kabul testi için gerektiğinde `docs/MVP.md` dosyasını oku.
 - İlk teslim, tek kullanıcının yerelde kampanya oluşturması, örnek şirketleri kaynaklarıyla görmesi ve kalıcı bir kısa liste hazırlamasıdır. Sonraki aşamaları aynı değişikliğe dahil etme.
-- Önerilen başlangıç mimarisi tek repoda TypeScript, NestJS, React/Vite ve Prisma/PostgreSQL. `apps/api` NestJS iskeleti kuruldu; React/Vite arayüzü ve Prisma/PostgreSQL henüz yok. Mevcut dosyalar öneriyle çelişirse farkı bildir.
+- Önerilen başlangıç mimarisi tek repoda TypeScript, NestJS, React/Vite ve Prisma/PostgreSQL. API (`apps/api`) ve tek ekranlı arayüz (`apps/web`) kuruldu; API derlenmiş arayüzü de sunar, ikisi tek Docker imajında çalışır. Mevcut dosyalar öneriyle çelişirse farkı bildir.
 - Ülke, üniversite, staj koşulları ve tarihleri kampanya verisidir. İş mantığına sabitleme.
 
 ## Değişiklik sınırları
@@ -24,11 +24,20 @@
 
 ## Doğrulanmış komutlar (repo kökünden)
 
-- Kurulum: `npm install` (npm workspaces, `apps/*`)
-- E2E testleri: `npm run test:e2e -w apps/api`
+- Kurulum: `npm install` (npm workspaces, `apps/*`; sonunda Prisma Client üretilir)
+- Uygulama (Docker): `docker compose build`, ardından `docker compose up -d --wait` (`http://127.0.0.1:3000`; veritabanını da açar, eksik migration'ları açılışta uygular). `up --build` kullanma: Compose 2.39 öncesinde çalışan container'ı uyarı vermeden eski kodda bırakabilir. `docker compose down` veriyi korur, `-v` eklenirse siler
+- Yalnız veritabanı: `docker compose up -d --wait db` (`127.0.0.1:5433`; önce kullanıcı `.env.example` dosyasını `.env` olarak kopyalar)
+- Migration uygulama: `npm exec -w apps/api -- prisma migrate deploy`
+- Şema değişince, `apps/api` içinde: `npx prisma migrate dev --name <ad>`, ardından `npx prisma generate` (`npm exec … --` biçimi PowerShell'de `--name` değerini kaybeder)
+- Birim testleri: `npm test -w apps/api` (`*.spec.ts`, veritabanı gerekmez)
+- E2E testleri: `npm run test:e2e -w apps/api` (veritabanı açık olmalı; yalnız `basvuru_test` veritabanını kullanır ve her seferinde baştan kurar; aynı anda iki kez çalıştırma)
 - Tek test dosyası: `npm run test:e2e -w apps/api -- test/health.e2e-spec.ts`
 - Tip kontrolü: `cd apps/api && npx tsc --noEmit -p tsconfig.json`
 - Lint: `npm run lint -w apps/api` (oxlint)
 - Build: `npm run build -w apps/api`
-- Derlenmiş API: `node apps/api/dist/main.js` (`127.0.0.1:$PORT`, varsayılan 3000)
-- Not: API ESM'dir. Göreli importlar `.js` ile biter, testler Vitest ile çalışır. `npm test -w apps/api` henüz `*.spec.ts` olmadığı için "No test files found" ile çıkış kodu 1 verir.
+- Derlenmiş API: `node apps/api/dist/main.js` (`127.0.0.1:$PORT`, varsayılan 3000; Docker'daki uygulama da bu portu kullanır. `apps/web/dist` varsa arayüzü de sunar; veritabanı kapalıysa açılmaz)
+- Web arayüzü: `npm run dev -w apps/web` (`http://localhost:5173`; API ayrıca çalışmalı. `/api` isteklerini `127.0.0.1:$PORT` adresine iletir, varsayılan 3000. `PORT` yalnız ortam değişkeninden okunur, `.env` dosyasından okunmaz)
+- Web testleri: `npm test -w apps/web` (API ve veritabanı gerekmez)
+- Web lint: `npm run lint -w apps/web`
+- Web build: `npm run build -w apps/web` (tip kontrolü dahil). Derlenmiş sayfa: `npm run preview -w apps/web` (`http://localhost:4173`; API ayrıca çalışmalı)
+- Not: API ESM'dir. Göreli importlar `.js` ile biter, testler Vitest ile çalışır. Prisma paketleri 7.10.1'e sabittir; `prisma` için `latest` etiketi 8.x'tir.

@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Shared by all campaigns.
+model Company {
+  id               String           @id @default(uuid())
+  name             String
+  sector           String
+  /// Null when the source gave no identifier. PostgreSQL treats nulls as distinct here.
+  identifierScheme String?
+  identifierValue  String?
+  offices          Office[]
+  sourceRecords    SourceRecord[]
+  campaignResults  CampaignResult[]
+
+  @@unique([identifierScheme, identifierValue])
+}
+
+model Office {
+  id        String  @id @default(uuid())
+  companyId String
+  /// City and address stay as the source wrote them; officeKey is the normalized form.
+  city      String
+  address   String?
+  officeKey String
+  company   Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, officeKey])
+}
+
+model SourceRecord {
+  id               String                         @id @default(uuid())
+  companyId        String
+  source           String
+  /// The id given by the source, unlike the internal id above.
+  externalRecordId String
+  url              String
+  /// UTC, like every DateTime here. Not timestamptz: the pg adapter drops its offset.
+  checkedAt        DateTime
+  /// The identifier seen first. A different one later becomes a conflict row.
+  identifierScheme String?
+  identifierValue  String?
+  raw              Json
+  company          Company                        @relation(fields: [companyId], references: [id])
+  conflicts        SourceRecordIdentityConflict[]
+
+  @@unique([source, externalRecordId])
+}
+
+model SourceRecordIdentityConflict {
+  id             String       @id @default(uuid())
+  /// References SourceRecord.id, not externalRecordId.
+  sourceRecordPk String
+  incomingScheme String
+  incomingValue  String
+  detectedAt     DateTime     @default(now())
+  sourceRecord   SourceRecord @relation(fields: [sourceRecordPk], references: [id], onDelete: Cascade)
+
+  @@unique([sourceRecordPk, incomingScheme, incomingValue])
+}
+
+model Campaign {
+  id          String           @id @default(uuid())
+  name        String
+  cities      String[]
+  sectors     String[]
+  conditions  Json
+  /// Most new companies one search may add, not a cap on the campaign's total.
+  resultLimit Int              @default(25)
+  /// Campaigns older than this column have the time of its migration.
+  createdAt   DateTime         @default(now())
+  results     CampaignResult[]
+}
+
+model CampaignResult {
+  campaignId           String
+  companyId            String
+  matchReasons         Json
+  unknownConditions    Json
+  verificationRequired Boolean
+  createdAt            DateTime       @default(now())
+  campaign             Campaign       @relation(fields: [campaignId], references: [id])
+  company              Company        @relation(fields: [companyId], references: [id])
+  shortlistItem        ShortlistItem?
+
+  @@id([campaignId, companyId])
+}
+
+/// References the result, so only companies found for that campaign can be listed.
+model ShortlistItem {
+  campaignId String
+  companyId  String
+  result     CampaignResult @relation(fields: [campaignId, companyId], references: [campaignId, companyId])
+
+  @@id([campaignId, companyId])
+}
