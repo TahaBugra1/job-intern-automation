@@ -1,0 +1,52 @@
+name: CI
+
+on: pull_request
+
+# Nothing here needs a secret or write access, so pull requests from forks work too.
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # The version in the Dockerfile.
+          node-version: 22.24.0
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: |
+          npm run lint -w apps/api
+          npm run lint -w apps/web
+
+      - name: Type check
+        run: |
+          npx tsc --noEmit -p apps/api/tsconfig.json
+          npx tsc --noEmit -p apps/web/tsconfig.json
+
+      - name: Unit and web tests
+        run: |
+          npm test -w apps/api
+          npm test -w apps/web
+
+      - name: Build
+        run: |
+          npm run build -w apps/api
+          npm run build -w apps/web
+
+      # The database only exists during this run and has the sample passwords.
+      - name: E2E tests
+        run: |
+          cp .env.example .env
+          docker compose up -d --wait db
+          npm run test:e2e -w apps/api
