@@ -2,14 +2,14 @@
 
 İş ve staj başvuruları için şirket bulup kısa liste hazırlayan, kendi bilgisayarında çalışan bir uygulama. Kampanyaya şehir, sektör ve koşulları yazarsın. Uygulama uyan şirketleri eşleşme nedenleri ve kaynaklarıyla gösterir, seçtiklerini o kampanyanın kısa listesine kaydeder.
 
-Şimdilik yalnız uygulamanın içindeki örnek şirketlerle çalışır. Canlı arama ve e-posta gönderimi henüz yok.
+Şimdilik yalnız uygulamanın içindeki örnek verilerle çalışır: şirketler uydurmadır, kaynak bağlantıları gerçek bir siteye gitmez. Gerçek şirket arama, CV ve e-posta özellikleri henüz yok.
 
 ## Kurulum
 
 Docker gerekir: Windows ve macOS'ta Docker Desktop, Linux'ta Docker Engine ve Compose eklentisi.
 
 1. Repoyu indir ve komutları repo klasöründe çalıştır.
-2. Ayar dosyasını oluştur. macOS ve Linux'ta komut `cp .env.example .env` olur.
+2. Ayar dosyasını oluştur. `.env` dosyan zaten varsa bu adımı atla: komut sormadan üzerine yazar ve parolaların kaybolur. macOS ve Linux'ta komut `cp .env.example .env` olur.
 
    ```powershell
    Copy-Item .env.example .env
@@ -23,7 +23,9 @@ Docker gerekir: Windows ve macOS'ta Docker Desktop, Linux'ta Docker Engine ve Co
 
 4. Tarayıcıda <http://127.0.0.1:3000> adresini aç.
 
-Uygulama ve veritabanı yalnız bu bilgisayardan erişilebilir. Sayfa yalnız `127.0.0.1` ve `localhost` adresleriyle açılır, başka bir adla gelen istekler reddedilir. Örnek parolaları değiştirmek istersen bunu ilk açılıştan önce yap ve yalnız harf ile rakam kullan.
+Uygulama ve veritabanı yalnız bu bilgisayardan erişilebilir. Sayfa yalnız `127.0.0.1` ve `localhost` adresleriyle açılır, başka bir adla gelen istekler reddedilir.
+
+Örnek parolaları değiştirmek istersen bunu ilk açılıştan önce `.env` içinde yap ve yalnız harf ile rakam kullan.
 
 ## Çalıştırma
 
@@ -39,6 +41,12 @@ Kod değişince iki komutu da çalıştır. Docker Compose'un 2.39'dan eski sür
 Kampanyalar ve kısa listeler `basvuru-asistani_pgdata` adlı Docker volume'unda durur. Durdurup yeniden başlatmak onları silmez.
 
 > `docker compose down -v` volume'u, yani kayıtlı bütün verileri siler.
+
+`.env` içindeki parola sonradan değişirse veritabanı eski parolada kalır. Uygulama açılmaz ve günlüğe `P1000: Authentication failed` yazar. Kayıtların durur, volume'u silme. `.env` dosyasına eski parolayı geri yaz. Eski parolayı bilmiyorsan aşağıdaki komut yeni parolayı sorar, `.env` içindeki `POSTGRES_PASSWORD` değerini gir ve uygulamayı yeniden başlat.
+
+```powershell
+docker compose exec db psql -U basvuru -c "\password"
+```
 
 Uygulama açılırken eksik veritabanı değişikliklerini (migration) uygular, veritabanını sıfırlamaz. Bir değişiklik uygulanamazsa uygulama açılmaz ve nedenini günlüğe yazar.
 
