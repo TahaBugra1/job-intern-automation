@@ -8,7 +8,7 @@ Aktif ilanı olmayan uygun şirketler de keşfedilecek. İlan verisi şirket ke�
 
 ## Öncelikli sonraki teslim
 
-Öncelik, izin verilen bir kaynaktan gerçek şirket keşfi ve kaynak kanıtlarıdır (`docs/MVP.md`, sıra 2). Bu fikirlerin canlı veriye yönelik kapsamı henüz uygulanmadı. Kapsamları sonraki teslimlerde kararlaştırılacak.
+Öncelik, izin verilen bir kaynaktan gerçek şirket keşfi ve kaynak kanıtlarıdır (`docs/MVP.md`, sıra 2). İlk adım, Ankara ve yazılım için Overture Places adaylarıdır; diğer şehirler, sektörler ve aşağıdaki fikirler henüz uygulanmadı. Kapsamları sonraki teslimlerde kararlaştırılacak.
 
 ## speedyapply/2027-AI-College-Jobs reposundan öğrenilenler
 
