@@ -62,7 +62,7 @@ docker compose exec app node dist/import-overture.js
 
 Sonra yeni bir kampanya oluştur, **Kaynak** alanında "Overture Places" seç ve ara. Her arama, kampanyanın sınırı kadar yeni aday ekler.
 
-Komut yaklaşık 30 MiB indirir ve toplam indirme 200 MiB'ı aşmadan kendini durdurur. Yarıda kalırsa önceki adaylar değişmez. Overture ayda bir yeni sürüm yayımlar, komutu yeniden çalıştırınca son sürüm gelir. Kampanyalardaki sonuçlar ve kısa listeler silinmez.
+Komut yaklaşık 30 MiB indirir ve toplam indirme 200 MiB'ı aşmadan kendini durdurur. Yarıda kalırsa ya da Overture veri biçimini değiştirdiği için kayıtların önemli bir kısmı okunamazsa hata verir, önceki adaylar değişmez. Overture ayda bir yeni sürüm yayımlar, komutu yeniden çalıştırınca son sürüm gelir. Kampanyalardaki sonuçlar ve kısa listeler silinmez.
 
 Kayıtlar gerçektir ama doğrulanmamıştır:
 

@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import {
   at,
+  elsewhere,
   type Place,
   place,
   RELEASE,
@@ -11,8 +12,10 @@ import { readOverture } from './overture-places.js';
 
 const NOW = new Date('2026-01-31T10:00:00.000Z');
 
-const read = (places: Place[]) =>
-  readOverture(new LimitedDownload(syntheticOverture(places).send), NOW);
+const read = (places: Place[], newNames = {}) => {
+  const { send } = syntheticOverture([...places, elsewhere()], 100, newNames);
+  return readOverture(new LimitedDownload(send), NOW);
+};
 const readOne = async (change: Partial<Place>) =>
   (await read([place(change)])).records[0];
 
@@ -63,11 +66,7 @@ describe('readOverture', () => {
       place({ taxonomy: { primary: 'restaurant' } }),
       place(at(28.97, 41.01)),
       // Inside the rectangle around Ankara, but in the neighbouring province.
-      place({
-        ...at(33.61, 40.6),
-        addresses: [{ freeform: null, locality: 'Çankırı', region: null }],
-      }),
-      place({ addresses: null }),
+      elsewhere(),
     ]);
 
     expect(records.map(({ name }) => name).sort()).toEqual([
@@ -126,12 +125,14 @@ describe('readOverture', () => {
     expect(listing).toMatchObject({ license: null, updatedOn: null });
   });
 
-  it('puts records with a website first, then those the source is surest of', async () => {
-    const ids = [1, 2, 3, 4, 5].map(
+  it('puts records with a website first, then those that most likely exist', async () => {
+    const ids = [1, 2, 3, 4, 5, 6].map(
       (n) => `00000000-0000-4000-8000-00000000000${n}`,
     );
     const { records } = await read([
-      place({ id: ids[4], confidence: 0.99, websites: null }),
+      place({ id: ids[5], confidence: 0.99, websites: null }),
+      // Overture's documentation: no confidence information is available.
+      place({ id: ids[4], confidence: null }),
       place({ id: ids[2], confidence: 0.5 }),
       place({ id: ids[1], confidence: 0.5 }),
       place({ id: ids[3], confidence: 0.2 }),
@@ -143,23 +144,63 @@ describe('readOverture', () => {
     );
   });
 
-  it('leaves out records that cannot be used, and says how many', async () => {
-    const { records, unusable } = await read([
-      place(),
+  describe('records that cannot be used', () => {
+    const usable = Array.from({ length: 56 }, () => place());
+    const three = [
       place({ names: { primary: ' ' } }),
       // PostgreSQL cannot store it.
       place({ names: { primary: 'Örnek\0' } }),
-    ]);
+      // It may be in Ankara or in a province next to it.
+      place({ addresses: null }),
+    ];
 
-    expect(records).toHaveLength(1);
-    expect(unusable).toBe(2);
+    it('are left out and counted while they are few', async () => {
+      const { records, unusable } = await read([...usable, ...three]);
+
+      expect(records).toHaveLength(56);
+      expect(unusable).toBe(3);
+    });
+
+    it('make it fail when they are more than one in twenty', async () => {
+      await expect(
+        read([...usable, ...three, place({ names: { primary: '' } })]),
+      ).rejects.toMatchObject({
+        message: expect.stringContaining('4 of 61 records'),
+        // Where to look first.
+        cause: { issues: [{ path: ['names', 'primary'] }] },
+      });
+    });
   });
 
-  it.each<[string, Place[]]>([
-    ['no company in Ankara', [place(at(28.97, 41.01))]],
-    ['only unusable records', [place({ names: { primary: '' } })]],
-  ])('fails when the source has %s', async (_, places) => {
-    await expect(read(places)).rejects.toThrow(/no usable record/i);
+  it.each([
+    'websites',
+    'locality',
+    'freeform',
+    'dataset',
+    'license',
+    'update_time',
+  ])('fails when the source has another name for %s', async (field) => {
+    await expect(read([place()], { [field]: 'renamed' })).rejects.toThrow(
+      /not found|2 of 2 records/,
+    );
+  });
+
+  it('fails when the source has another name for a category', async () => {
+    const { send } = syntheticOverture([place(), place()]);
+
+    await expect(readOverture(new LimitedDownload(send), NOW)).rejects.toThrow(
+      /information_technology_company/,
+    );
+  });
+
+  it('fails when the source names most places in another way', async () => {
+    const [address] = place().addresses!;
+    const coded = () =>
+      place({ addresses: [{ ...address, locality: 'TR-06' }] });
+
+    await expect(read([place(), coded(), coded()])).rejects.toThrow(
+      /only 1 of 4 records .* in Ankara/i,
+    );
   });
 
   describe('downloads', () => {
@@ -169,8 +210,14 @@ describe('readOverture', () => {
       const places = [at(28.97, 39.92), at(32.85, 39.92), at(32.85, 36.9)]
         .concat(at(32.85, 39.92))
         .flatMap((area) =>
-          Array.from({ length: 50 }, () =>
-            place({ ...area, emails: long(), phones: long() }),
+          [place(), elsewhere({ addresses: place().addresses })].flatMap(
+            (one) =>
+              Array.from({ length: 25 }, () => ({
+                ...one,
+                ...area,
+                emails: long(),
+                phones: long(),
+              })),
           ),
         );
       const { send, ranges, chunks } = syntheticOverture(places, 50);

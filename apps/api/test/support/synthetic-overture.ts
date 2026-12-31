@@ -17,7 +17,7 @@ const TURKEY = [4.4, 35.1, 45.3, 42.6];
 
 export interface Place {
   id: string;
-  confidence: number;
+  confidence: number | null;
   websites: string[] | null;
   emails: string[] | null;
   phones: string[] | null;
@@ -70,6 +70,16 @@ export const place = (change: Partial<Place> = {}): Place => ({
 export const at = (lon: number, lat: number) => ({
   bbox: { xmin: lon, xmax: lon, ymin: lat, ymax: lat },
 });
+
+// An IT company in the province next to Ankara. Every real release has both categories, so
+// an import needs one of each.
+export const elsewhere = (change: Partial<Place> = {}): Place =>
+  place({
+    ...at(33.61, 40.6),
+    addresses: [{ freeform: null, locality: 'Çankırı', region: null }],
+    taxonomy: { primary: 'information_technology_company' },
+    ...change,
+  });
 
 type Fields = SchemaElement[];
 const text = (name: string): Fields => [
@@ -130,15 +140,20 @@ const COLUMNS: Record<keyof Place, Fields> = {
   ),
 };
 
-function parquetFile(places: Place[], rowGroupSize: number): ArrayBuffer {
+function parquetFile(
+  places: Place[],
+  rowGroupSize: number,
+  newNames: Record<string, string>,
+): ArrayBuffer {
   const names = Object.keys(COLUMNS) as (keyof Place)[];
+  const rename = (name: string) => newNames[name] ?? name;
   return parquetWriteBuffer({
     schema: [
       { name: 'schema', num_children: names.length },
       ...names.flatMap((name) => COLUMNS[name]),
-    ],
+    ].map((field) => ({ ...field, name: rename(field.name) })),
     columnData: names.map((name) => ({
-      name,
+      name: rename(name),
       data: places.map((one) => one[name]),
     })),
     rowGroupSize,
@@ -147,9 +162,14 @@ function parquetFile(places: Place[], rowGroupSize: number): ArrayBuffer {
   });
 }
 
-// All places are in the file that covers Turkey.
-export function syntheticOverture(places: Place[], rowGroupSize = 100) {
-  const file = parquetFile(places, rowGroupSize);
+// All places are in the file that covers Turkey. New names for its fields make it a file
+// whose format has changed.
+export function syntheticOverture(
+  places: Place[],
+  rowGroupSize = 100,
+  newNames: Record<string, string> = {},
+) {
+  const file = parquetFile(places, rowGroupSize, newNames);
   const item = (number: string, bbox: number[]) => ({
     bbox,
     assets: {

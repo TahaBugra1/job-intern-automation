@@ -207,8 +207,9 @@ describe('built application', () => {
       const source = pathToFileURL('test/support/synthetic-overture.ts').href;
 
       const { status, stdout, stderr } = run(`
-        import { place, syntheticOverture } from '${source}';
-        globalThis.fetch = syntheticOverture([place(), place()]).send;
+        import { elsewhere, place, syntheticOverture } from '${source}';
+        const places = [place(), place(), elsewhere()];
+        globalThis.fetch = syntheticOverture(places).send;
       `);
 
       expect(status, stderr).toBe(0);

@@ -29,6 +29,11 @@ const ANKARA_NAMES = new Set(
   nallihan polatli pursaklar sereflikochisar sincan yenimahalle`.split(/\s+/),
 );
 
+// How much of a release may be left out. Those of 2026-11 and 2026-12 had 1.5% and 0.3% that
+// could not be used, while a new format concerns all records of a provider: Foursquare, the
+// second largest, has 8%.
+const MOST_UNUSABLE = 0.05;
+
 // A page there is no website of the company.
 const PROFILES =
   /(^|\.)((facebook|instagram|linkedin|twitter|x|youtube|whatsapp)\.com|wa\.me|t\.me|linktr\.ee)$/;
@@ -48,16 +53,22 @@ const itemSchema = z.object({
   }),
 });
 
-const optionalText = text.nullish().catch(null);
+// Null and blank text only mean that the source does not know. A field that is missing or no
+// text means that its format has changed.
+const optionalText = z
+  .string()
+  .nullable()
+  .transform((value) => text.safeParse(value).data ?? null);
 const placeSchema = z.object({
   id: z.uuid(),
   names: z.object({ primary: text }),
   taxonomy: z.object({ primary: text }),
-  confidence: z.number(),
-  websites: z.array(z.string()).nullish(),
+  confidence: z.number().nullable(),
+  websites: z.array(z.string()).nullable(),
+  // Without a locality it could also be in a province next to Ankara.
   addresses: z
-    .array(z.object({ freeform: optionalText, locality: optionalText }))
-    .nullish(),
+    .array(z.object({ freeform: optionalText, locality: text }))
+    .min(1),
   // The first one is about the whole record, the others about single fields.
   sources: z
     .array(
@@ -89,8 +100,8 @@ export async function importOverture(
   return { release, imported: records.length, unusable };
 }
 
-// Returns the software companies of Ankara in the latest release, the most promising ones
-// first. Fails when there are none, because then the source must have changed.
+// Returns the candidates for Ankara in the latest release: those with a website first, then
+// those that are the most likely to exist. That likelihood says nothing about the category.
 export async function readOverture(
   download: LimitedDownload,
   now = new Date(),
@@ -98,22 +109,18 @@ export async function readOverture(
   const { latest: release } = latestSchema.parse(
     await download.json(`${CATALOGUE}catalog.json`),
   );
-  const places: Place[] = [];
-  let unusable = 0;
-  for (const { href, size } of await findFiles(download, release)) {
-    for await (const row of readRows(download, href, size)) {
-      const { data: place } = placeSchema.safeParse(row);
-      if (!place) unusable += 1;
-      else if (isInAnkara(place)) places.push(place);
-    }
-  }
-  if (places.length === 0) {
-    throw new Error(`No usable record in the release ${release}`);
+  const { usable, unusable } = await readPlaces(download, release);
+  const places = usable.filter(isInAnkara);
+  // Ordinarily 97% are. If most are not, the source has begun to name places differently.
+  if (places.length < usable.length / 2) {
+    throw new Error(
+      `Only ${places.length} of ${usable.length} records of the release ${release} are in Ankara`,
+    );
   }
   places.sort(
     (a, b) =>
       Number(!website(a)) - Number(!website(b)) ||
-      b.confidence - a.confidence ||
+      (b.confidence ?? 0) - (a.confidence ?? 0) ||
       a.id.localeCompare(b.id),
   );
   return {
@@ -121,6 +128,37 @@ export async function readOverture(
     records: places.map((place) => toRecord(place, release, now)),
     unusable,
   };
+}
+
+// Fails when the format seems to have changed. The few places that can still be read would
+// otherwise replace all of the last import.
+async function readPlaces(download: LimitedDownload, release: string) {
+  const usable: Place[] = [];
+  let unusable = 0;
+  let firstProblem: unknown;
+  for (const { href, size } of await findFiles(download, release)) {
+    for await (const row of readRows(download, href, size)) {
+      const { data: place, error } = placeSchema.safeParse(row);
+      if (place) usable.push(place);
+      else unusable += 1;
+      firstProblem ??= error;
+    }
+  }
+  const total = usable.length + unusable;
+  if (unusable > total * MOST_UNUSABLE) {
+    throw new Error(
+      `${unusable} of ${total} records of the release ${release} cannot be read`,
+      { cause: firstProblem },
+    );
+  }
+  const found = new Set(usable.map(({ taxonomy }) => taxonomy.primary));
+  const gone = CATEGORIES.filter((category) => !found.has(category));
+  if (gone.length > 0) {
+    throw new Error(
+      `The release ${release} has no record of the category ${gone.join(', ')}`,
+    );
+  }
+  return { usable, unusable };
 }
 
 async function findFiles(download: LimitedDownload, release: string) {
@@ -177,7 +215,7 @@ async function* readRows(
 }
 
 function isInAnkara({ addresses }: Place): boolean {
-  return simplify(addresses?.[0]?.locality ?? '')
+  return simplify(addresses[0].locality)
     .split(' ')
     .some((word) => ANKARA_NAMES.has(word));
 }
@@ -219,11 +257,11 @@ function website({ websites }: Place): string | null {
 
 // The street with the district, unless the street already names it.
 function address({ addresses }: Place): string | null {
-  const { freeform, locality } = addresses?.[0] ?? {};
+  const [{ freeform, locality }] = addresses;
   const known = simplify(`ankara ${freeform ?? ''}`);
   const parts = [
     freeform,
-    known.includes(simplify(locality ?? '')) ? null : locality,
+    known.includes(simplify(locality)) ? null : locality,
   ];
   return parts.filter(Boolean).join(', ') || null;
 }

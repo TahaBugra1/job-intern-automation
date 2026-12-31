@@ -11,7 +11,7 @@ import { PrismaService } from '../src/prisma.service.js';
 import type { SearchService } from '../src/search.service.js';
 import { resetDatabase } from './support/reset-database.js';
 import {
-  at,
+  elsewhere,
   type Place,
   place,
   RELEASE,
@@ -47,8 +47,10 @@ describe('companies from Overture', () => {
   beforeEach(() => resetDatabase(prisma));
   afterAll(() => app.close());
 
-  const importPlaces = (...places: Place[]) =>
-    importOverture(prisma, new LimitedDownload(syntheticOverture(places).send));
+  const importPlaces = (...places: Place[]) => {
+    const { send } = syntheticOverture([...places, elsewhere()]);
+    return importOverture(prisma, new LimitedDownload(send));
+  };
 
   const createCampaign = async (change: object = {}): Promise<string> => {
     const { body } = await request(app.getHttpServer())
@@ -270,9 +272,22 @@ describe('companies from Overture', () => {
         /terminated/,
       ],
       [
-        'finds no company',
-        () => importPlaces(place(at(28.97, 41.01))),
-        /no usable record/i,
+        'finds hardly any company in Ankara',
+        () => importPlaces(elsewhere({ taxonomy: place().taxonomy })),
+        /only 0 of 2 records .* in Ankara/i,
+      ],
+      [
+        'can read only a part of the records',
+        () => importPlaces(named('Yeni'), named('')),
+        /1 of 3 records/,
+      ],
+      [
+        'finds only one of the categories',
+        () => {
+          const { send } = syntheticOverture([named('Yeni')]);
+          return importOverture(prisma, new LimitedDownload(send));
+        },
+        /information_technology_company/,
       ],
     ])('changes nothing when it %s', async (_, fail, reason) => {
       await importPlaces(named('A'), named('B', { confidence: 0.1 }));
