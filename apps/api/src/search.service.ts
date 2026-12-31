@@ -170,8 +170,8 @@ export class SearchService {
     const results = all.filter(
       ({ shortlisted }) => shortlisted || !onlyShortlisted,
     );
-    // By category, like in an import, then by name. Not in the query: this database sorts by
-    // character code, which puts Ç after Z. Namesakes stay in the order of their ids.
+    // By category, the better sign first, then by name. Not in the query: this database sorts
+    // by character code, which puts Ç after Z. Namesakes stay in the order of their ids.
     results.sort(
       (a, b) =>
         categoryRank(categoryOf(a)) - categoryRank(categoryOf(b)) ||

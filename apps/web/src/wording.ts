@@ -24,6 +24,21 @@ const wanted = ({ operator, value }: Condition) =>
 export const describeCondition = (condition: Condition) =>
   `${label(condition)}: ${wanted(condition)} (${condition.required ? 'zorunlu' : 'isteğe bağlı'})`;
 
+// Why one category of Overture is a better sign than the other: in its taxonomy the first one is
+// a service, the second one only a kind of company office.
+const CATEGORIES: Partial<Record<string, { title: string; sign: string }>> = {
+  software_development: {
+    title: 'Yazılım geliştirme',
+    sign: 'Daha güçlü işaret: Overture şirketin işini yazılım geliştirme diye veriyor. Yine de yanlış olabilir.',
+  },
+  information_technology_company: {
+    title: 'Genel bilişim şirketi',
+    sign: 'Daha zayıf işaret: Overture yalnız bilişim şirketi diyor, ne iş yaptığını söylemiyor. Küçük bir örneklemde ilgisiz kayıtlar burada daha sıktı.',
+  },
+};
+export const describeCategory = (category: string) =>
+  CATEGORIES[category] ?? { title: category, sign: '' };
+
 // An imported company only fits by what Overture says, so each reason tells what that is.
 export function describeReason(reason: MatchReason, imported: boolean) {
   if (reason.type === 'city') {

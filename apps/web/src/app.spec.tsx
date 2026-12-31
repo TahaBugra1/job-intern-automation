@@ -599,7 +599,7 @@ describe('real companies', () => {
   type Listing = NonNullable<CompanyResult['sources'][number]['listing']>;
   const candidate = (
     name: string,
-    listing: Partial<Listing> = {},
+    { category = 'software_development', ...listing }: Partial<Listing> = {},
     change: Partial<CompanyResult> = {},
   ) =>
     company(name, {
@@ -612,7 +612,7 @@ describe('real companies', () => {
           listing: {
             recordId: 'kayit-1',
             release: '2026-12-16.0',
-            category: 'software_development',
+            category,
             website: 'https://www.ornek.example/',
             provider: 'meta',
             license: 'CDLA-Permissive-2.0',
@@ -623,7 +623,7 @@ describe('real companies', () => {
       ],
       matchReasons: [
         { type: 'city', value: 'Ankara' },
-        { type: 'sector', value: 'Yazılım', category: 'software_development' },
+        { type: 'sector', value: 'Yazılım', category },
       ],
       verificationRequired: true,
       identityKnown: false,
@@ -682,6 +682,44 @@ describe('real companies', () => {
     // Reading the source on that day has verified nothing.
     expect(shown.textContent).toMatch(/içe aktarma: 31\.12\.2026/);
     expect(shown.textContent).not.toMatch(/kontrol|resm[iî]/i);
+  });
+
+  it('stand under their category, with the reason why one is the better sign', async () => {
+    const category = 'information_technology_company';
+    results.real = [
+      candidate('A'),
+      candidate('B'),
+      candidate('C', { category }),
+    ];
+    const { user } = open();
+    await card('C');
+
+    // Both can be seen at the top, without scrolling through all of the first ones.
+    const [better, weaker] = [/Yazılım geliştirme/, /Genel bilişim/].map(
+      (name) => screen.getByRole<HTMLAnchorElement>('link', { name }),
+    );
+    expect(better.closest('li')!.textContent).toMatch(/2 aday.*güçlü işaret/);
+    expect(weaker.closest('li')!.textContent).toMatch(/1 aday.*zayıf işaret/);
+
+    const [first, second] = [better, weaker].map((link) =>
+      document.querySelector<HTMLElement>(link.hash)!,
+    );
+    const inOrder = [...document.querySelectorAll('h2, article')].filter(
+      (one) => one === first || one === second || one.matches('article'),
+    );
+    expect(inOrder).toEqual([
+      first,
+      await card('A'),
+      await card('B'),
+      second,
+      await card('C'),
+    ]);
+
+    // The sample has no categories.
+    await user.selectOptions(await pick(), 'internship');
+    await card('B');
+    expect(screen.queryByRole('link', { name: /aday$/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: '' })).toBeNull();
   });
 
   it('say what the source leaves open', async () => {

@@ -16,9 +16,10 @@ const FILES =
 
 const SOURCE = 'overture';
 
-// The categories of Overture that can mean the sector Yazılım. They go back to the provider
-// of a record and can be wrong: a producer of rubber parts is an IT company there. That
-// category is the wider one and has more such records, so it comes last.
+// The categories of Overture that can mean the sector Yazılım, the better sign first: in its
+// taxonomy the first one is a service, the wider one only a kind of company office. They go
+// back to the provider of a record and can be wrong: a producer of rubber parts is an IT
+// company there.
 const CATEGORIES = ['software_development', 'information_technology_company'];
 export const categoryRank = (category = '') => CATEGORIES.indexOf(category);
 
@@ -117,9 +118,9 @@ export async function importOverture(
   return { release, imported: records.length, unusable };
 }
 
-// Returns the candidates for Ankara in the latest release: by category, then those with a
-// website first, then those that are the most likely to exist. That likelihood says nothing
-// about what a company does.
+// Returns the candidates for Ankara in the latest release, in the order in which searches take
+// them. Of each category those with a website come first, then those that are the most likely
+// to exist. That likelihood says nothing about what a company does.
 export async function readOverture(
   download: LimitedDownload,
   now = new Date(),
@@ -137,14 +138,15 @@ export async function readOverture(
   }
   places.sort(
     (a, b) =>
-      categoryRank(a.taxonomy.primary) - categoryRank(b.taxonomy.primary) ||
       Number(!website(a)) - Number(!website(b)) ||
       (b.confidence ?? 0) - (a.confidence ?? 0) ||
       a.id.localeCompare(b.id),
   );
   return {
     release,
-    records: places.map((place) => toRecord(place, release, now)),
+    records: mixCategories(places).map((place) =>
+      toRecord(place, release, now),
+    ),
     unusable,
   };
 }
@@ -178,6 +180,19 @@ async function readPlaces(download: LimitedDownload, release: string) {
     );
   }
   return { usable, unusable };
+}
+
+// Every fifth candidate is one of the wider category, so that already the first search shows
+// some of both.
+function mixCategories(places: readonly Place[]): Place[] {
+  const [software, wider] = CATEGORIES.map((category) =>
+    places.filter(({ taxonomy }) => taxonomy.primary === category),
+  );
+  const mixed: Place[] = [];
+  while (software.length + wider.length > 0) {
+    mixed.push(...software.splice(0, 4), ...wider.splice(0, 1));
+  }
+  return mixed;
 }
 
 async function findFiles(download: LimitedDownload, release: string) {

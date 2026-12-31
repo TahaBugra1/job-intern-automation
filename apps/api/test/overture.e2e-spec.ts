@@ -194,6 +194,20 @@ describe('companies from Overture', () => {
     expect(await search(id)).toMatchObject({ alreadyPresent: 4, added: 0 });
   });
 
+  it('are of both categories after the first search, software_development first', async () => {
+    const wider = { taxonomy: { primary: 'information_technology_company' } };
+    const many = (count: number, name: string, change?: Partial<Place>) =>
+      Array.from({ length: count }, () => named(name, change));
+    await importPlaces(...many(30, 'Yazılım'), ...many(10, 'Bilişim', wider));
+    const id = await createCampaign();
+
+    expect(await search(id)).toMatchObject({ matchedTotal: 40, added: 25 });
+    expect(await namesIn(id)).toEqual([
+      ...Array(20).fill('Yazılım'),
+      ...Array(5).fill('Bilişim'),
+    ]);
+  });
+
   it('stay separate when they name the same website, and refer to each other', async () => {
     await importPlaces(
       named('Örnek', { websites: ['https://www.ornek.example/'] }),
