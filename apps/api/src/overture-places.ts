@@ -17,8 +17,10 @@ const FILES =
 const SOURCE = 'overture';
 
 // The categories of Overture that can mean the sector Yazılım. They go back to the provider
-// of a record and can be wrong: a producer of rubber parts is an IT company there.
+// of a record and can be wrong: a producer of rubber parts is an IT company there. That
+// category is the wider one and has more such records, so it comes last.
 const CATEGORIES = ['software_development', 'information_technology_company'];
+export const categoryRank = (category = '') => CATEGORIES.indexOf(category);
 
 // The rectangle around the province, in degrees. It also covers parts of the provinces
 // next to it, so the address decides.
@@ -101,8 +103,9 @@ export async function importOverture(
   return { release, imported: records.length, unusable };
 }
 
-// Returns the candidates for Ankara in the latest release: those with a website first, then
-// those that are the most likely to exist. That likelihood says nothing about the category.
+// Returns the candidates for Ankara in the latest release: by category, then those with a
+// website first, then those that are the most likely to exist. That likelihood says nothing
+// about what a company does.
 export async function readOverture(
   download: LimitedDownload,
   now = new Date(),
@@ -120,6 +123,7 @@ export async function readOverture(
   }
   places.sort(
     (a, b) =>
+      categoryRank(a.taxonomy.primary) - categoryRank(b.taxonomy.primary) ||
       Number(!website(a)) - Number(!website(b)) ||
       (b.confidence ?? 0) - (a.confidence ?? 0) ||
       a.id.localeCompare(b.id),

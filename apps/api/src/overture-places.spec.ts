@@ -125,11 +125,15 @@ describe('readOverture', () => {
     expect(listing).toMatchObject({ license: null, updatedOn: null });
   });
 
-  it('puts records with a website first, then those that most likely exist', async () => {
-    const ids = [1, 2, 3, 4, 5, 6].map(
+  it('puts software_development first, then records with a website, then those that most likely exist', async () => {
+    const ids = [1, 2, 3, 4, 5, 6, 7, 8].map(
       (n) => `00000000-0000-4000-8000-00000000000${n}`,
     );
+    const taxonomy = { primary: 'information_technology_company' };
     const { records } = await read([
+      // That they certainly exist says nothing about what they do.
+      place({ id: ids[7], taxonomy, confidence: 1, websites: null }),
+      place({ id: ids[6], taxonomy, confidence: 1 }),
       place({ id: ids[5], confidence: 0.99, websites: null }),
       // Overture's documentation: no confidence information is available.
       place({ id: ids[4], confidence: null }),

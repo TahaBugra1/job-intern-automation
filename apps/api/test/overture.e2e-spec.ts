@@ -157,6 +157,10 @@ describe('companies from Overture', () => {
 
   it('join a campaign step by step, the most promising ones first', async () => {
     await importPlaces(
+      named('Bilişim', {
+        taxonomy: { primary: 'information_technology_company' },
+        confidence: 0.99,
+      }),
       named('Sitesiz', { websites: null }),
       named('İkinci', { confidence: 0.6 }),
       named('Birinci', { confidence: 0.9 }),
@@ -164,7 +168,7 @@ describe('companies from Overture', () => {
     const id = await createCampaign({ resultLimit: 2 });
 
     expect(await search(id)).toMatchObject({
-      matchedTotal: 3,
+      matchedTotal: 4,
       alreadyPresent: 0,
       added: 2,
       limitReached: true,
@@ -174,14 +178,20 @@ describe('companies from Overture', () => {
     expect(await prisma.company.count()).toBe(2);
 
     expect(await search(id)).toMatchObject({
-      matchedTotal: 3,
+      matchedTotal: 4,
       alreadyPresent: 2,
-      added: 1,
+      added: 2,
       limitReached: false,
     });
-    expect(await namesIn(id)).toEqual(['Birinci', 'İkinci', 'Sitesiz']);
+    // By name, but the wider category last.
+    expect(await namesIn(id)).toEqual([
+      'Birinci',
+      'İkinci',
+      'Sitesiz',
+      'Bilişim',
+    ]);
 
-    expect(await search(id)).toMatchObject({ alreadyPresent: 3, added: 0 });
+    expect(await search(id)).toMatchObject({ alreadyPresent: 4, added: 0 });
   });
 
   it('stay separate when they name the same website, and refer to each other', async () => {

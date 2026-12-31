@@ -9,6 +9,7 @@ import type { Condition } from './campaign-input.js';
 import { evaluateMatch, type Match } from './evaluate-match.js';
 import { type Campaign, Prisma } from './generated/prisma/client.js';
 import { officeKey } from './office-key.js';
+import { categoryRank } from './overture-places.js';
 import { findPossibleDuplicates } from './possible-duplicates.js';
 import { PrismaService } from './prisma.service.js';
 import { resolveIdentity } from './resolve-identity.js';
@@ -169,9 +170,13 @@ export class SearchService {
     const results = all.filter(
       ({ shortlisted }) => shortlisted || !onlyShortlisted,
     );
-    // Not in the query: this database sorts by character code, which puts Ç after Z.
-    // Namesakes stay in the order of their ids.
-    results.sort((a, b) => a.company.name.localeCompare(b.company.name, 'tr'));
+    // By category, like in an import, then by name. Not in the query: this database sorts by
+    // character code, which puts Ç after Z. Namesakes stay in the order of their ids.
+    results.sort(
+      (a, b) =>
+        categoryRank(categoryOf(a)) - categoryRank(categoryOf(b)) ||
+        a.company.name.localeCompare(b.company.name, 'tr'),
+    );
     return { total: results.length, results };
   }
 }
@@ -371,6 +376,10 @@ const listingOf = ({ raw }: { raw: Prisma.JsonValue }) =>
 // them by.
 const listingIn = (sourceRecords: readonly { raw: Prisma.JsonValue }[]) =>
   sourceRecords.map(listingOf).find(Boolean);
+
+const categoryOf = (result: {
+  sources: readonly { listing?: { category: string } }[];
+}) => result.sources.find(({ listing }) => listing)?.listing?.category;
 
 function hasConflict(sourceRecords: readonly { conflicts: unknown[] }[]) {
   return sourceRecords.some(({ conflicts }) => conflicts.length > 0);

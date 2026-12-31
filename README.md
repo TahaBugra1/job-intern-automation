@@ -60,7 +60,7 @@ Adaylar [Overture Places](https://docs.overturemaps.org/guides/places/) açık v
 docker compose exec app node dist/import-overture.js
 ```
 
-Sonra yeni bir kampanya oluştur, **Kaynak** alanında "Overture Places" seç ve ara. Her arama, kampanyanın sınırı kadar yeni aday ekler.
+Sonra yeni bir kampanya oluştur, **Kaynak** alanında "Overture Places" seç ve ara. Her arama, kampanyanın sınırı kadar yeni aday ekler. Önce yazılım kategorisindeki (`software_development`) adaylar gelir, genel bilişim kategorisindekiler (`information_technology_company`) onlardan sonra.
 
 Komut yaklaşık 30 MiB indirir ve toplam indirme 200 MiB'ı aşmadan kendini durdurur. Yarıda kalırsa ya da Overture veri biçimini değiştirdiği için kayıtların önemli bir kısmı okunamazsa hata verir, önceki adaylar değişmez. Overture ayda bir yeni sürüm yayımlar, komutu yeniden çalıştırınca son sürüm gelir. Kampanyalardaki sonuçlar ve kısa listeler silinmez.
 
