@@ -1,11 +1,15 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { type AddressInfo, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import request from 'supertest';
+import { PrismaService } from '../src/prisma.service.js';
+import { resetDatabase } from './support/reset-database.js';
+import { RELEASE } from './support/synthetic-overture.js';
 
 const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 
@@ -173,4 +177,58 @@ describe('built application', () => {
     }
     await request(url).get('/').set('Host', 'localhost:3000').expect(200);
   }, 30_000);
+
+  describe('the command that imports companies', () => {
+    const prisma = new PrismaService();
+    beforeAll(() => resetDatabase(prisma));
+    afterAll(() => prisma.$disconnect());
+
+    // This code runs first and replaces fetch, so the real service is never asked.
+    const run = (code: string) => {
+      const network = join(root, 'network.mjs');
+      writeFileSync(network, code);
+      writeFileSync(
+        join(root, '.env'),
+        `DATABASE_URL=${process.env.DATABASE_URL}\n`,
+      );
+      const command = join(root, 'apps', 'api', 'dist', 'import-overture.js');
+      return spawnSync(
+        process.execPath,
+        ['--import', pathToFileURL(network).href, command],
+        {
+          cwd: tmpdir(),
+          env: { ...process.env, DATABASE_URL: undefined },
+          encoding: 'utf8',
+        },
+      );
+    };
+
+    it('stores them and tells what it has downloaded', async () => {
+      const source = pathToFileURL('test/support/synthetic-overture.ts').href;
+
+      const { status, stdout, stderr } = run(`
+        import { place, syntheticOverture } from '${source}';
+        globalThis.fetch = syntheticOverture([place(), place()]).send;
+      `);
+
+      expect(status, stderr).toBe(0);
+      expect(stdout).toContain(`2 companies of the release ${RELEASE}`);
+      expect(stdout).toMatch(/Downloaded 0\.\d MiB of at most 200 MiB/);
+      const imports = await prisma.sourceImport.findMany();
+      expect(imports).toMatchObject([{ records: [{}, {}] }]);
+    });
+
+    it('fails without changing them when the source cannot be reached', async () => {
+      const before = await prisma.sourceImport.findMany();
+
+      const { status, stderr } = run(`
+        globalThis.fetch = async () => { throw new TypeError('offline'); };
+      `);
+
+      expect(status).toBe(1);
+      expect(stderr).toMatch(/import failed.*unchanged/i);
+      expect(stderr).toContain('offline');
+      expect(await prisma.sourceImport.findMany()).toEqual(before);
+    });
+  });
 });

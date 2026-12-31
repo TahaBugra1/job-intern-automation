@@ -57,6 +57,7 @@ describe('/api/campaigns', () => {
         ...input,
         id: expect.any(String),
         createdAt: expect.any(String),
+        source: 'sample',
       });
       expect(await prisma.campaign.findMany()).toEqual([
         { ...body, createdAt: new Date(body.createdAt) },

@@ -1,5 +1,5 @@
 import type { Condition } from '../../api/src/campaign-input';
-import type { CompanyResult } from './api';
+import type { CompanyResult, Listing } from './api';
 
 type MatchReason = CompanyResult['matchReasons'][number];
 type UnknownCondition = CompanyResult['unknownConditions'][number];
@@ -34,6 +34,30 @@ export function describeReason(reason: MatchReason) {
     ? `${answer} (${wanted(condition)})`
     : answer;
 }
+
+// What the source of imported companies never tells. The conditions of the campaign already
+// name some of it.
+export const describeMissing = (conditions: UnknownCondition[]) =>
+  [...labels]
+    .filter(
+      ([key]) => !conditions.some(({ condition }) => condition.key === key),
+    )
+    .map(([, name]) => `${name}: bilinmiyor`);
+
+export const describeListing = (listing: Listing) => [
+  `Sürüm: ${listing.release}`,
+  `Veriyi sağlayan: ${listing.provider}`,
+  `Lisans: ${listing.license ?? 'bilinmiyor'}`,
+  `Sağlayana göre güncelleme: ${
+    listing.updatedOn
+      ? // Without the zone, a date without a time could move to the day before.
+        new Date(listing.updatedOn).toLocaleDateString('tr-TR', {
+          timeZone: 'UTC',
+        })
+      : 'bilinmiyor'
+  }`,
+  `Kayıt kimliği: ${listing.recordId} (şirket sicil numarası değil)`,
+];
 
 export const describeUnknown = ({ condition, values }: UnknownCondition) =>
   `${label(condition)}: ${

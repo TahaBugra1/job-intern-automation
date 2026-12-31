@@ -69,6 +69,7 @@ describe('createCampaignSchema', () => {
     ['a misspelled field', { resultLimt: 10 }, 'resultLimt'],
     ['a NUL character', { name: 'a\0b' }, 'name'],
     ['half a surrogate pair', { cities: ['a\ud800'] }, 'cities.0'],
+    ['an unknown source', { source: 'linkedin' }, 'source'],
   ])('refuses %s', (_, change, field) => {
     expect(refused({ ...campaign, ...change })).toEqual([field]);
   });
@@ -85,5 +86,25 @@ describe('createCampaignSchema', () => {
     const conditions = [{ ...tenEngineers, ...change }];
 
     expect(refused({ ...campaign, conditions })).toEqual([field]);
+  });
+
+  describe('with the source overture', () => {
+    const overture = { ...campaign, source: 'overture', cities: ['Ankara'] };
+
+    it('accepts Ankara and Yazılım, however they are spelled', () => {
+      const spelled = { cities: ['ANKARA', 'ankara'], sectors: ['YAZILIM'] };
+
+      expect(refused(overture)).toBeUndefined();
+      expect(refused({ ...overture, ...spelled })).toBeUndefined();
+    });
+
+    // Nothing else is imported, so a search would seem to find no such company.
+    it.each([
+      ['another city', { cities: ['İstanbul'] }],
+      ['another city besides Ankara', { cities: ['Ankara', 'İstanbul'] }],
+      ['another sector besides Yazılım', { sectors: ['Yazılım', 'Lojistik'] }],
+    ])('refuses %s', (_, change) => {
+      expect(refused({ ...overture, ...change })).toEqual(['source']);
+    });
   });
 });

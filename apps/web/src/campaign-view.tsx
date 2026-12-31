@@ -23,6 +23,7 @@ interface Props {
 
 export function CampaignView({ campaign, locked, unsavedRef }: Props) {
   const { id } = campaign;
+  const imported = campaign.source === 'overture';
   const [found, setFound] = useState<SearchSummary>();
   const [results, setResults] = useState<CompanyList>();
   const [shortlist, setShortlist] = useState<CompanyList>();
@@ -91,12 +92,16 @@ export function CampaignView({ campaign, locked, unsavedRef }: Props) {
           ].join(' · ')}
         </p>
         <button onClick={() => void search()} disabled={busy}>
-          {searching.pending ? 'Aranıyor…' : 'Örnek şirketlerde ara'}
+          {searching.pending
+            ? 'Aranıyor…'
+            : imported
+              ? 'Şirket adaylarında ara'
+              : 'Örnek şirketlerde ara'}
         </button>
         {searching.error && <p role="alert">{searching.error}</p>}
         {found && (
           <output>
-            {`${found.matchedTotal} uygun şirket bulundu, ${found.added} yeni sonuç eklendi.`}
+            {`${found.matchedTotal} ${imported ? 'şirket adayı' : 'uygun şirket'} bulundu, ${found.added} yeni sonuç eklendi.`}
             {found.limitReached &&
               ` Bir aramada en fazla ${found.limit} yeni şirket eklenir. Kalanlar için yeniden ara.`}
           </output>

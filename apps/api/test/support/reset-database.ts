@@ -12,6 +12,7 @@ export async function assertTestDatabase(prisma: PrismaClient): Promise<void> {
 
 export async function resetDatabase(prisma: PrismaClient): Promise<void> {
   await assertTestDatabase(prisma);
-  // Every other table references one of these two.
-  await prisma.$executeRaw`TRUNCATE "Company", "Campaign" CASCADE`;
+  // Every other table references one of the first two.
+  await prisma.$executeRaw`
+    TRUNCATE "Company", "Campaign", "SourceImport" CASCADE`;
 }
