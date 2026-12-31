@@ -37,6 +37,11 @@ const ANKARA_NAMES = new Set(
 // second largest, has 8%.
 const MOST_UNUSABLE = 0.05;
 
+// The number of candidates may not fall below this share of the last import. The largest fall
+// in a month that Overture's release notes of 2025 and 2026 give numbers for was 7%, of all
+// places. Each category is about half of the list, so losing half of one is noticed as well.
+const SMALLEST_SHARE = 0.8;
+
 // A page there is no website of the company.
 const PROFILES =
   /(^|\.)((facebook|instagram|linkedin|twitter|x|youtube|whatsapp)\.com|wa\.me|t\.me|linktr\.ee)$/;
@@ -92,8 +97,17 @@ export async function importOverture(
   download: LimitedDownload,
 ) {
   // Fails here, not after the download, when there is nothing to store them in.
-  await prisma.sourceImport.count();
+  const last = await prisma.sourceImport.findUnique({
+    where: { source: SOURCE },
+  });
   const { release, records, unusable } = await readOverture(download);
+  // Before the first import there is no list that a small one could replace.
+  const before = last ? (last.records as unknown[]).length : 0;
+  if (records.length < before * SMALLEST_SHARE) {
+    throw new Error(
+      `Only ${records.length} candidates in the release ${release}, the last import had ${before}`,
+    );
+  }
   const latest = { records: records.map((record) => ({ ...record })) };
   await prisma.sourceImport.upsert({
     where: { source: SOURCE },

@@ -258,6 +258,21 @@ describe('companies from Overture', () => {
     expect(await namesIn(second)).toEqual(['Yeni']);
   });
 
+  it('may be up to a fifth fewer than at the last import', async () => {
+    const importSome = (count: number) =>
+      importPlaces(...Array.from({ length: count }, () => place()));
+
+    // There is no list yet that a small one could replace.
+    await importSome(10);
+    await importSome(8);
+    await expect(importSome(6)).rejects.toThrow(/only 6 .* had 8/i);
+    await importSome(7);
+
+    expect(await stored()).toMatchObject({
+      imports: [{ records: Array.from({ length: 7 }, () => ({})) }],
+    });
+  });
+
   describe('an import that fails', () => {
     it.each<[string, () => Promise<unknown>, RegExp]>([
       [
@@ -294,6 +309,11 @@ describe('companies from Overture', () => {
         'can read only a part of the records',
         () => importPlaces(named('Yeni'), named('')),
         /1 of 3 records/,
+      ],
+      [
+        'finds far fewer companies than the last one',
+        () => importPlaces(named('Yeni')),
+        /only 1 .* had 2/i,
       ],
       [
         'finds only one of the categories',
