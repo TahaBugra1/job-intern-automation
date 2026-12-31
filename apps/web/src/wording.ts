@@ -24,9 +24,15 @@ const wanted = ({ operator, value }: Condition) =>
 export const describeCondition = (condition: Condition) =>
   `${label(condition)}: ${wanted(condition)} (${condition.required ? 'zorunlu' : 'isteğe bağlı'})`;
 
-export function describeReason(reason: MatchReason) {
-  if (reason.type !== 'condition') {
-    return `${reason.type === 'city' ? 'Şehir' : 'Sektör'}: ${reason.value}`;
+// An imported company only fits by what Overture says, so each reason tells what that is.
+export function describeReason(reason: MatchReason, imported: boolean) {
+  if (reason.type === 'city') {
+    return `Şehir: ${reason.value}${imported ? ' (Overture adresine göre)' : ''}`;
+  }
+  if (reason.type === 'sector') {
+    return reason.category
+      ? `Sektör: ${reason.value} olabilir (Overture kategorisi: ${reason.category})`
+      : `Sektör: ${reason.value}`;
   }
   const { condition, value } = reason;
   const answer = `${label(condition)}: ${show(value)}`;

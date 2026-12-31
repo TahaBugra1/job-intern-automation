@@ -20,8 +20,13 @@ export function ResultCard({ result, selected, disabled, onToggle }: Props) {
     unknownConditions
       .filter(({ condition }) => condition.required === required)
       .map(describeUnknown);
+  const sectorIsGuessed = matchReasons.some(
+    (reason) => reason.type === 'sector' && reason.category,
+  );
   const toVerify = [
     !result.identityKnown && 'Kaynaklarda şirket kimliği yok.',
+    sectorIsGuessed &&
+      'Sektör doğrulanmadı, yalnız Overture’ın kategorisine dayanıyor.',
     result.identityConflict && 'Bir kaynak farklı bir kimlik bildirdi.',
     result.possibleDuplicates.length > 0 &&
       `Olası tekrar, aynı site adayı: ${result.possibleDuplicates.join(', ')}`,
@@ -52,7 +57,9 @@ export function ResultCard({ result, selected, disabled, onToggle }: Props) {
       <dl>
         <Fact
           title="Eşleşme nedenleri"
-          items={matchReasons.map(describeReason)}
+          items={matchReasons.map((reason) =>
+            describeReason(reason, listing !== undefined),
+          )}
         />
         <Fact title="Bilinmeyen koşullar" items={unknown(false)} />
         {listing && (
@@ -70,19 +77,16 @@ export function ResultCard({ result, selected, disabled, onToggle }: Props) {
           )}
         />
         {listing && (
-          <>
-            <Fact
-              title="Doğrulanmamış site adayı"
-              items={[
-                listing.website ? (
-                  <WebLink url={listing.website} />
-                ) : (
-                  'bilinmiyor'
-                ),
-              ]}
-            />
-            <Fact title="Kaynaktaki kategori" items={[listing.category]} />
-          </>
+          <Fact
+            title="Doğrulanmamış site adayı"
+            items={[
+              listing.website ? (
+                <WebLink url={listing.website} />
+              ) : (
+                'bilinmiyor'
+              ),
+            ]}
+          />
         )}
         <Fact
           title="Kaynaklar"

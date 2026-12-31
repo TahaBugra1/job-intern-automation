@@ -10,15 +10,15 @@ loadEnv();
 const prisma = new PrismaService();
 const download = new LimitedDownload(fetch);
 try {
-  console.log('Importing the software companies of Ankara from Overture…');
+  console.log('Importing company candidates for Ankara from Overture…');
   const { release, imported, unusable } = await importOverture(
     prisma,
     download,
   );
-  console.log(`Imported ${imported} companies of the release ${release}.`);
+  console.log(`Imported ${imported} candidates of the release ${release}.`);
   if (unusable > 0) console.log(`Left out ${unusable} unusable records.`);
 } catch (error) {
-  console.error('The import failed, the earlier companies are unchanged.');
+  console.error('The import failed, the earlier candidates are unchanged.');
   console.error(error);
   process.exitCode = 1;
 } finally {

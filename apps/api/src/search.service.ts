@@ -136,8 +136,7 @@ export class SearchService {
       campaign.results.map(({ company: { id, name, sourceRecords } }) => ({
         id,
         name,
-        // At most one, because imported records have no identity to merge them by.
-        website: sourceRecords.map(listingOf).find(Boolean)?.website ?? null,
+        website: listingIn(sourceRecords)?.website ?? null,
       })),
     );
     const all = campaign.results.map((result) => {
@@ -351,6 +350,7 @@ async function findMatches(
       { ...campaign, conditions },
       {
         sector,
+        category: listingIn(sourceRecords)?.category,
         cities: offices.map(({ city }) => city),
         attributes: sourceRecords.map(
           ({ raw }) => (raw as unknown as CompanyRecord).attributes,
@@ -366,6 +366,11 @@ async function findMatches(
 
 const listingOf = ({ raw }: { raw: Prisma.JsonValue }) =>
   (raw as unknown as CompanyRecord).listing;
+
+// At most one of them has a listing, because imported records have no identity to merge
+// them by.
+const listingIn = (sourceRecords: readonly { raw: Prisma.JsonValue }[]) =>
+  sourceRecords.map(listingOf).find(Boolean);
 
 function hasConflict(sourceRecords: readonly { conflicts: unknown[] }[]) {
   return sourceRecords.some(({ conflicts }) => conflicts.length > 0);

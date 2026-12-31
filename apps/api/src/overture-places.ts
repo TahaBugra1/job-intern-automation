@@ -16,7 +16,8 @@ const FILES =
 
 const SOURCE = 'overture';
 
-// What Overture calls the companies of the sector Yazılım.
+// The categories of Overture that can mean the sector Yazılım. They go back to the provider
+// of a record and can be wrong: a producer of rubber parts is an IT company there.
 const CATEGORIES = ['software_development', 'information_technology_company'];
 
 // The rectangle around the province, in degrees. It also covers parts of the provinces

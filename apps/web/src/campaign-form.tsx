@@ -49,8 +49,9 @@ export function CampaignForm({ open, pending, error, onSubmit }: Props) {
         </label>
         {imported && (
           <p>
-            Bu kaynakta şimdilik yalnız Ankara’daki yazılım ve bilişim kayıtları
-            var. İlk aramadan önce README’deki içe aktarma komutunu çalıştır.
+            Bu kaynakta şimdilik yalnız Ankara’da, yazılım veya bilişim
+            kategorisindeki kayıtlar var. İlk aramadan önce README’deki içe
+            aktarma komutunu çalıştır.
           </p>
         )}
         {/* The keys empty the fields when another source is chosen. */}

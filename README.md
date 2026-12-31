@@ -2,7 +2,7 @@
 
 İş ve staj başvuruları için şirket bulup kısa liste hazırlayan, kendi bilgisayarında çalışan bir uygulama. Kampanyaya şehir, sektör ve koşulları yazarsın. Uygulama uyan şirketleri eşleşme nedenleri ve kaynaklarıyla gösterir, seçtiklerini o kampanyanın kısa listesine kaydeder.
 
-Kendiliğinden yalnız uygulamanın içindeki örnek verilerle çalışır: şirketler uydurmadır, kaynak bağlantıları gerçek bir siteye gitmez. İstersen Ankara'daki yazılım ve bilişim şirketleri için [gerçek adayları](#gerçek-şirket-adayları) içe aktarabilirsin. CV ve e-posta özellikleri henüz yok.
+Kendiliğinden yalnız uygulamanın içindeki örnek verilerle çalışır: şirketler uydurmadır, kaynak bağlantıları gerçek bir siteye gitmez. İstersen Ankara'da, yazılım veya bilişim kategorisindeki [gerçek adayları](#gerçek-şirket-adayları) içe aktarabilirsin. CV ve e-posta özellikleri henüz yok.
 
 ## Kurulum
 
@@ -54,7 +54,7 @@ Uygulama açılırken eksik veritabanı değişikliklerini (migration) uygular, 
 
 ## Gerçek şirket adayları
 
-Adaylar [Overture Places](https://docs.overturemaps.org/guides/places/) açık verisinden gelir ve şimdilik yalnız Ankara'daki yazılım ve bilişim kayıtlarını kapsar. Uygulama çalışırken içe aktar:
+Adaylar [Overture Places](https://docs.overturemaps.org/guides/places/) açık verisinden gelir ve şimdilik yalnız Ankara'da, yazılım veya bilişim kategorisindeki kayıtları kapsar. Uygulama çalışırken içe aktar:
 
 ```powershell
 docker compose exec app node dist/import-overture.js
@@ -66,7 +66,7 @@ Komut yaklaşık 30 MiB indirir ve toplam indirme 200 MiB'ı aşmadan kendini du
 
 Kayıtlar gerçektir ama doğrulanmamıştır:
 
-- Kategoriyi kaynak verir. Listede yazılım şirketi olmayan yerler de çıkar.
+- Sektör yalnız Overture'ın kategorisine dayanır ve yanlış olabilir. Listede yazılımla ilgisi olmayan yerler de çıkar. Bu yüzden kart kategoriyi gösterir ve her aday "Doğrulama gerekli" görünür.
 - Site adresi yalnız bir adaydır, şirkete ait olmayabilir.
 - Kayıt kimliği Overture'ın kendi kaydını gösterir, şirket sicil numarası değildir.
 - Aynı siteyi kullanan kayıtlar birleştirilmez, "Olası tekrar" diye işaretlenir.

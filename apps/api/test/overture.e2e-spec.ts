@@ -134,7 +134,11 @@ describe('companies from Overture', () => {
           ],
           matchReasons: [
             { type: 'city', value: 'Ankara' },
-            { type: 'sector', value: 'Yazılım' },
+            {
+              type: 'sector',
+              value: 'Yazılım',
+              category: 'software_development',
+            },
           ],
           unknownConditions: [{ condition: tenEngineers, values: [] }],
           verificationRequired: true,

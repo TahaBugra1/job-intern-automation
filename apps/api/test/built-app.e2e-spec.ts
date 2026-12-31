@@ -213,7 +213,7 @@ describe('built application', () => {
       `);
 
       expect(status, stderr).toBe(0);
-      expect(stdout).toContain(`2 companies of the release ${RELEASE}`);
+      expect(stdout).toContain(`2 candidates of the release ${RELEASE}`);
       expect(stdout).toMatch(/Downloaded 0\.\d MiB of at most 200 MiB/);
       const imports = await prisma.sourceImport.findMany();
       expect(imports).toMatchObject([{ records: [{}, {}] }]);
