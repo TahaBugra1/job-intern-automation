@@ -3,6 +3,7 @@
 ## Kapsam
 
 - Ürün hedefleri ve ilk altı kabul testi için gerektiğinde `docs/MVP.md` dosyasını oku.
+- Onaylanmamış ürün fikirleri `docs/product-roadmap.md` dosyasındadır; geliştirme planı sayma.
 - İlk teslim, tek kullanıcının yerelde kampanya oluşturması, örnek şirketleri kaynaklarıyla görmesi ve kalıcı bir kısa liste hazırlamasıdır. Sonraki aşamaları aynı değişikliğe dahil etme.
 - Önerilen başlangıç mimarisi tek repoda TypeScript, NestJS, React/Vite ve Prisma/PostgreSQL. API (`apps/api`) ve tek ekranlı arayüz (`apps/web`) kuruldu; API derlenmiş arayüzü de sunar, ikisi tek Docker imajında çalışır. Mevcut dosyalar öneriyle çelişirse farkı bildir.
 - Ülke, üniversite, staj koşulları ve tarihleri kampanya verisidir. İş mantığına sabitleme.
