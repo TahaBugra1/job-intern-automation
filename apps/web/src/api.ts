@@ -1,4 +1,4 @@
-import type { CreateCampaign } from '../../api/src/campaign-input';
+import type { Assessment, CreateCampaign } from '../../api/src/campaign-input';
 import type { Match } from '../../api/src/evaluate-match';
 import type { CompanyRecord } from '../../api/src/sample-company-source';
 
@@ -26,6 +26,8 @@ export interface CompanyResult extends Match {
   identityConflict: boolean;
   // Names of others in the campaign with the same website.
   possibleDuplicates: string[];
+  // By the user, for this campaign. Only imported companies can have one.
+  assessment?: Assessment & { reviewedAt: string };
 }
 
 export interface CompanyList {
@@ -71,3 +73,8 @@ export const getShortlist = (id: string) =>
   send<CompanyList>('GET', `/${id}/shortlist`);
 export const saveShortlist = (id: string, companyIds: string[]) =>
   send<CompanyList>('PUT', `/${id}/shortlist`, { companyIds });
+export const saveAssessment = (
+  id: string,
+  companyId: string,
+  assessment: Assessment,
+) => send('PUT', `/${id}/shortlist/${companyId}/assessment`, assessment);

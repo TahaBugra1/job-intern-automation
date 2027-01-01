@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -35,12 +35,21 @@ describe('companies from Overture', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
 
-  beforeAll(async () => {
+  const start = async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = configureApp(moduleRef.createNestApplication());
-    await app.init();
+    const started = configureApp(
+      moduleRef.createNestApplication<INestApplication<App>>(),
+    );
+    // Listens itself, because supertest would stop the server after the first of
+    // several simultaneous requests.
+    await started.listen(0, '127.0.0.1');
+    return started;
+  };
+
+  beforeAll(async () => {
+    app = await start();
     prisma = app.get(PrismaService);
   });
 
@@ -284,6 +293,211 @@ describe('companies from Overture', () => {
 
     expect(await stored()).toMatchObject({
       imports: [{ records: Array.from({ length: 7 }, () => ({})) }],
+    });
+  });
+
+  describe('that the user assesses', () => {
+    const suitable = {
+      decision: 'suitable',
+      evidenceUrl: 'https://www.ornek.example/hakkimizda',
+      note: 'Sitede yazılım geliştirdiği yazıyor.',
+    };
+    const unsuitable = {
+      decision: 'unsuitable',
+      evidenceUrl: 'https://www.ornek.example/urunler',
+      note: 'Yalnız donanım satıyor.',
+    };
+    let campaign: string;
+    // Only the first one is on the shortlist.
+    let a: string;
+    let b: string;
+
+    const put = (path: string, body?: object) =>
+      request(app.getHttpServer()).put(`/api/campaigns/${path}`).send(body);
+    const saveShortlist = (campaignId: string, ...companyIds: string[]) =>
+      put(`${campaignId}/shortlist`, { companyIds }).expect(200);
+    const assess = (campaignId: string, companyId: string, input?: object) =>
+      put(`${campaignId}/shortlist/${companyId}/assessment`, input);
+    // Of A, then of B.
+    const assessmentsIn = async (campaignId: string) =>
+      (await getResults(campaignId)).results.map(
+        ({ assessment }) => assessment,
+      );
+
+    beforeEach(async () => {
+      await importPlaces(named('A'), named('B'));
+      campaign = await createCampaign();
+      await search(campaign);
+      const { results } = await getResults(campaign);
+      [a, b] = results.map(({ company }) => company.id);
+      await saveShortlist(campaign, a);
+    });
+
+    it('show the decision, what it is based on and when it was made', async () => {
+      expect(await assessmentsIn(campaign)).toEqual([undefined, undefined]);
+
+      const before = Date.now();
+      await assess(campaign, a, suitable).expect(200);
+      const after = Date.now();
+
+      const { results } = await getResults(campaign);
+      expect(results.map(({ assessment }) => assessment)).toEqual([
+        { ...suitable, reviewedAt: expect.any(String) },
+        undefined,
+      ]);
+      const time = new Date(results[0].assessment!.reviewedAt).getTime();
+      expect(time).toBeGreaterThanOrEqual(before);
+      expect(time).toBeLessThanOrEqual(after);
+      const { body: shortlist } = await request(app.getHttpServer())
+        .get(`/api/campaigns/${campaign}/shortlist`)
+        .expect(200);
+      expect(shortlist.results).toEqual([results[0]]);
+    });
+
+    it('are not verified by it', async () => {
+      const [before] = (await getResults(campaign)).results;
+      const rows = await stored();
+
+      await assess(campaign, a, suitable).expect(200);
+
+      const [{ assessment, ...after }] = (await getResults(campaign)).results;
+      expect(assessment).toMatchObject(suitable);
+      expect(after).toEqual(before);
+      expect(after.verificationRequired).toBe(true);
+      expect(await stored()).toEqual(rows);
+    });
+
+    it('can be assessed again, which replaces the earlier decision', async () => {
+      await assess(campaign, a, suitable).expect(200);
+      const [first] = await assessmentsIn(campaign);
+
+      await assess(campaign, a, unsuitable).expect(200);
+
+      const [second] = await assessmentsIn(campaign);
+      expect(second).toMatchObject(unsuitable);
+      expect(new Date(second!.reviewedAt).getTime()).toBeGreaterThan(
+        new Date(first!.reviewedAt).getTime(),
+      );
+    });
+
+    it('are assessed for one campaign only', async () => {
+      const other = await createCampaign();
+      await search(other);
+      await saveShortlist(other, a);
+
+      await assess(campaign, a, suitable).expect(200);
+      expect(await assessmentsIn(other)).toEqual([undefined, undefined]);
+
+      await assess(other, a, unsuitable).expect(200);
+      expect((await assessmentsIn(campaign))[0]).toMatchObject(suitable);
+      expect((await assessmentsIn(other))[0]).toMatchObject(unsuitable);
+    });
+
+    it('keep the assessment when the shortlist is saved again, even without them', async () => {
+      await assess(campaign, a, suitable).expect(200);
+      const assessed = await assessmentsIn(campaign);
+
+      await saveShortlist(campaign, a, b);
+      expect(await assessmentsIn(campaign)).toEqual(assessed);
+
+      await saveShortlist(campaign, b);
+      expect(await assessmentsIn(campaign)).toEqual(assessed);
+    });
+
+    it('keep the assessment when the application starts again', async () => {
+      await assess(campaign, a, suitable).expect(200);
+      const before = await getResults(campaign);
+
+      const restarted = await start();
+      try {
+        const { body } = await request(restarted.getHttpServer())
+          .get(`/api/campaigns/${campaign}/results`)
+          .expect(200);
+        expect(body).toEqual(before);
+      } finally {
+        await restarted.close();
+      }
+    });
+
+    it.each<[string, () => Promise<[string, string]>]>([
+      ['one that is not on the shortlist', async () => [campaign, b]],
+      [
+        'one that is only on the shortlist of another campaign',
+        async () => {
+          const other = await createCampaign();
+          await search(other);
+          return [other, a];
+        },
+      ],
+      ['one that does not exist', async () => [campaign, randomUUID()]],
+      ['one in an unknown campaign', async () => [randomUUID(), a]],
+      [
+        'a company of the sample',
+        async () => {
+          const sample = await createCampaign({ source: 'sample' });
+          await search(sample);
+          const [{ company }] = (await getResults(sample)).results;
+          await saveShortlist(sample, company.id);
+          return [sample, company.id];
+        },
+      ],
+    ])('do not include %s', async (_, choose) => {
+      const [campaignId, companyId] = await choose();
+
+      const { body } = await assess(campaignId, companyId, suitable).expect(
+        404,
+      );
+
+      expect(body.message).toMatch(/on the shortlist of this campaign/);
+      expect(await prisma.assessment.count()).toBe(0);
+    });
+
+    it('need well-formed ids', async () => {
+      await assess('1', a, suitable).expect(400);
+      await assess(campaign, '1', suitable).expect(400);
+    });
+
+    it.each([
+      ['no body', undefined, /expected object/],
+      ['no decision', { ...suitable, decision: undefined }, /^decision: /],
+      ['no basis', { ...suitable, evidenceUrl: undefined }, /^evidenceUrl: /],
+      ['no note', { ...suitable, note: undefined }, /^note: /],
+      [
+        'a basis that is not a web page',
+        { ...suitable, evidenceUrl: 'javascript:alert(1)' },
+        /^evidenceUrl: /,
+      ],
+      [
+        'a time of its own',
+        { ...suitable, reviewedAt: '2020-01-01T00:00:00.000Z' },
+        /reviewedAt/,
+      ],
+    ])(
+      'keep the last assessment after one with %s',
+      async (_, input, message) => {
+        await assess(campaign, a, unsuitable).expect(200);
+        const assessed = await assessmentsIn(campaign);
+
+        const { body } = await assess(campaign, a, input).expect(400);
+
+        expect(body.message).toEqual([expect.stringMatching(message)]);
+        expect(await assessmentsIn(campaign)).toEqual(assessed);
+      },
+    );
+
+    it('never show a mixture of assessments that are saved at the same time', async () => {
+      const inputs = [suitable, unsuitable].flatMap((input) =>
+        ['1', '2', '3'].map((note) => ({ ...input, note })),
+      );
+
+      await Promise.all(
+        inputs.map((input) => assess(campaign, a, input).expect(200)),
+      );
+
+      const [saved] = await assessmentsIn(campaign);
+      expect(
+        inputs.map((input) => ({ ...input, reviewedAt: expect.any(String) })),
+      ).toContainEqual(saved);
     });
   });
 

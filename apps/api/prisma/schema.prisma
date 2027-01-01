@@ -97,6 +97,7 @@ model CampaignResult {
   campaign             Campaign       @relation(fields: [campaignId], references: [id])
   company              Company        @relation(fields: [companyId], references: [id])
   shortlistItem        ShortlistItem?
+  assessment           Assessment?
 
   @@id([campaignId, companyId])
 }
@@ -108,4 +109,26 @@ model ShortlistItem {
   result     CampaignResult @relation(fields: [campaignId, companyId], references: [campaignId, companyId])
 
   @@id([campaignId, companyId])
+}
+
+/// What the user decided about a company of an import, for one campaign. References the
+/// result and not the shortlist item, because saving a shortlist replaces all its items.
+model Assessment {
+  campaignId  String
+  companyId   String
+  decision    Decision
+  /// The page that the decision is based on, as the user gave it. Nothing here opens it.
+  evidenceUrl String
+  note        String
+  /// Saving again replaces the decision and counts as a new review.
+  reviewedAt  DateTime       @updatedAt
+  result      CampaignResult @relation(fields: [campaignId, companyId], references: [campaignId, companyId])
+
+  @@id([campaignId, companyId])
+}
+
+enum Decision {
+  suitable
+  unsuitable
+  undecided
 }

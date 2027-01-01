@@ -85,16 +85,29 @@ describe.each([
         },
       ],
     });
+    await prisma.assessment.createMany({
+      data: [
+        {
+          campaignId,
+          companyId,
+          decision: 'undecided',
+          evidenceUrl: 'https://www.ornek.example/',
+          note: 'Site açılmadı.',
+        },
+      ],
+    });
     const after = Date.now();
 
     const campaign = await otherSession.campaign.findFirstOrThrow();
     const conflict =
       await otherSession.sourceRecordIdentityConflict.findFirstOrThrow();
     const result = await otherSession.campaignResult.findFirstOrThrow();
+    const assessment = await otherSession.assessment.findFirstOrThrow();
     for (const date of [
       campaign.createdAt,
       conflict.detectedAt,
       result.createdAt,
+      assessment.reviewedAt,
     ]) {
       expect(date.getTime()).toBeGreaterThanOrEqual(before);
       expect(date.getTime()).toBeLessThanOrEqual(after);

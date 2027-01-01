@@ -83,7 +83,9 @@ async function api(path: string, init: RequestInit = {}): Promise<Response> {
   if (method === 'POST' && type !== 'application/json') {
     return failure(415, 'Send application/json');
   }
-  const [, , , id, resource = 'campaigns'] = path.split('/');
+  // Such as /api/campaigns/real/shortlist/id-A/assessment.
+  const [, , , id, part = 'campaigns', companyId, resource = part] =
+    path.split('/');
   switch (`${method} ${resource}`) {
     case 'GET campaigns':
       return Response.json(campaigns);
@@ -120,6 +122,16 @@ async function api(path: string, init: RequestInit = {}): Promise<Response> {
           ),
         ),
       );
+    case 'PUT assessment': {
+      // Another time for each review.
+      const reviewedAt = `2027-01-02T12:00:0${sent.length % 10}.000Z`;
+      results[id] = results[id].map((result) =>
+        result.company.id === companyId
+          ? { ...result, assessment: { ...body, reviewedAt } }
+          : result,
+      );
+      return Response.json({});
+    }
     default:
       return failure(404, `Cannot ${request}`);
   }
@@ -813,6 +825,291 @@ describe('real companies', () => {
     await user.selectOptions(await pick(), 'internship');
     await card('B');
     expect(screen.queryByRole('contentinfo')).toBeNull();
+  });
+
+  describe('on the shortlist', () => {
+    const PUT = 'PUT /api/campaigns/real/shortlist/id-A/assessment';
+    const PUT_SHORTLIST = 'PUT /api/campaigns/real/shortlist';
+    const suitable = {
+      decision: 'suitable',
+      evidenceUrl: 'https://www.ornek.example/hakkimizda',
+      note: 'Sitede yazılım geliştirdiği yazıyor.',
+    } as const;
+    const earlier = { ...suitable, reviewedAt: '2027-01-01T12:00:00.000Z' };
+    const ADDRESS = 'Kararın dayandığı sayfanın adresi';
+    const NOTE = 'Kısa not';
+    const filled = {
+      Karar: 'Uygun',
+      [ADDRESS]: suitable.evidenceUrl,
+      [NOTE]: suitable.note,
+    };
+    const saveShortlist = /kısa listeyi kaydet/i;
+
+    // All of them work in the card of A, because others can have a form as well.
+    const inA = async () => within(await card('A'));
+    const field = async (label: string) =>
+      (await inA()).getByLabelText<HTMLInputElement>(label);
+    const write = async (user: UserEvent, fields: Record<string, string>) => {
+      await user.click((await inA()).getByText(/^(Adayı|Değerlendirmeyi) d/));
+      for (const [label, value] of Object.entries(fields)) {
+        if (label === 'Karar') {
+          await user.selectOptions(await field(label), value);
+        } else {
+          await user.clear(await field(label));
+          if (value) await user.type(await field(label), value);
+        }
+      }
+    };
+    const send = async (user: UserEvent) =>
+      user.click((await inA()).getByRole('button'));
+
+    const panel = () =>
+      screen.findByRole('complementary', { name: 'Kısa liste' });
+    // What a card says about the assessment. Undefined when it says nothing.
+    const assessmentOf = async (name: string) =>
+      within(await card(name)).queryByText('Kullanıcı değerlendirmesi')
+        ?.parentElement ?? undefined;
+
+    beforeEach(() => {
+      results.real = [candidate('A'), candidate('B')];
+      shortlists.real = ['id-A'];
+    });
+
+    it('can be assessed by the user, and a reopened page still shows that', async () => {
+      const { user, close } = open();
+      await write(user, filled);
+      await send(user);
+
+      await (await inA()).findByText('Karar: Uygun');
+      expect(bodiesOf(PUT)).toEqual([suitable]);
+      const form = (await inA()).getByText('Değerlendirmeyi değiştir');
+      expect(form.closest('details')!.open).toBe(false);
+
+      const shown = async () => {
+        const assessment = (await assessmentOf('A'))!;
+        within(assessment).getByText('Karar: Uygun');
+        within(assessment).getByText(`Not: ${suitable.note}`);
+        expect(links(assessment)).toEqual([suitable.evidenceUrl]);
+        expect(assessment.textContent).toMatch(/İnceleme: 02\.01\.2027 \d\d:/);
+        expect(await assessmentOf('B')).toBeUndefined();
+        within(await panel()).getByText('Kullanıcı değerlendirmesi: Uygun');
+      };
+      await shown();
+      close();
+      open();
+      await shown();
+    });
+
+    it('are still not verified after that', async () => {
+      results.real = [candidate('A', {}, { assessment: earlier })];
+      open();
+      const shown = await card('A');
+
+      for (const text of [
+        'Doğrulama gerekli',
+        'Sektör doğrulanmadı, yalnız Overture’ın kategorisine dayanıyor.',
+        'Sektör: Yazılım olabilir (Overture kategorisi: software_development)',
+        'Doğrulanmamış site adayı',
+      ]) {
+        within(shown).getByText(text);
+      }
+      expect(shown.textContent).not.toMatch(/resm[iî]|doğrulandı/i);
+    });
+
+    it('can be assessed again, starting from the last assessment', async () => {
+      results.real = [candidate('A', {}, { assessment: earlier })];
+      const { user } = open();
+      const change = {
+        Karar: 'Uygun değil',
+        [NOTE]: 'Yalnız donanım satıyor.',
+      };
+      expect((await field('Karar')).value).toBe('suitable');
+      expect((await field(ADDRESS)).value).toBe(suitable.evidenceUrl);
+      expect((await field(NOTE)).value).toBe(suitable.note);
+
+      await write(user, change);
+      await send(user);
+
+      await (await inA()).findByText('Karar: Uygun değil');
+      expect(bodiesOf(PUT)).toEqual([
+        { ...suitable, decision: 'unsuitable', note: change[NOTE] },
+      ]);
+      expect((await assessmentOf('A'))!.textContent).not.toMatch(/yazılım/);
+    });
+
+    it.each([
+      ['a decision', { Karar: 'Seç…' }],
+      ['the basis', { Karar: 'Henüz belirsiz', [ADDRESS]: '' }],
+      ['a whole address', { [ADDRESS]: 'www.ornek.example' }],
+      ['a note', { Karar: 'Uygun değil', [NOTE]: '' }],
+    ])('are not assessed without %s', async (_, change) => {
+      const { user } = open();
+      await write(user, { ...filled, ...change });
+      await send(user);
+      await settle();
+
+      expect(bodiesOf(PUT)).toEqual([]);
+    });
+
+    it('say on their own card why the assessment was not saved, and keep it', async () => {
+      shortlists.real = ['id-A', 'id-B'];
+      answers[PUT] = () => failure(400, 'note: Too big');
+      const { user } = open();
+      await write(user, { ...filled, Karar: 'Henüz belirsiz' });
+      await send(user);
+
+      const alert = await (await inA()).findByRole('alert');
+      expect(alert.textContent).toBe(
+        'Değerlendirme kaydedilemedi. Sunucunun yanıtı: note: Too big (400)',
+      );
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+
+      answers = {};
+      await send(user);
+      await (await inA()).findByText('Karar: Henüz belirsiz');
+      expect(bodiesOf(PUT)).toEqual(
+        Array(2).fill({ ...suitable, decision: 'undecided' }),
+      );
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('are the only ones that can be assessed', async () => {
+      const assess = 'Adayı değerlendir';
+      shortlists.internship = ['id-A'];
+      const { user } = open();
+      // The companies of the sample are invented.
+      await user.selectOptions(await pick(), 'internship');
+      await within(await panel()).findByText(/^A/);
+      expect(screen.queryByText(assess)).toBeNull();
+
+      await user.selectOptions(await pick(), 'real');
+      await (await inA()).findByText(assess);
+      // Ticked, but the shortlist is not saved yet.
+      await user.click(await checkbox('B'));
+      expect(within(await card('B')).queryByText(assess)).toBeNull();
+    });
+
+    it('keep the assessment without a place on it, but it cannot be changed then', async () => {
+      results.real = [candidate('A', {}, { assessment: earlier })];
+      shortlists.real = [];
+      open();
+
+      within((await assessmentOf('A'))!).getByText('Karar: Uygun');
+      expect(screen.queryByText('Değerlendirmeyi değiştir')).toBeNull();
+    });
+
+    it('link to their cards, where their website is', async () => {
+      open();
+      const link = await within(await panel()).findByRole<HTMLAnchorElement>(
+        'link',
+        { name: 'A' },
+      );
+
+      expect(document.getElementById(link.hash.slice(1))).toBe(await card('A'));
+      expect(links(await card('A'))).toContain('https://www.ornek.example/');
+    });
+
+    it('cannot be changed while an assessment is being saved', async () => {
+      const answer = Promise.withResolvers<unknown>();
+      answers[PUT] = () => answer.promise;
+      const { user } = open();
+      await write(user, filled);
+      await send(user);
+
+      for (const name of [
+        'Kaydediliyor…',
+        'Şirket adaylarında ara',
+        saveShortlist,
+      ]) {
+        expect((await button(name)).disabled).toBe(true);
+      }
+      for (const label of Object.keys(filled)) {
+        expect((await field(label)).disabled).toBe(true);
+      }
+
+      answer.resolve({});
+      await settle();
+      expect((await button('Şirket adaylarında ara')).disabled).toBe(false);
+    });
+
+    describe('before an assessment that is not saved is lost', () => {
+      const ask = vi.fn<(question?: string) => boolean>();
+      const browserAsks = () =>
+        !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+      const begin = (user: UserEvent) => write(user, { [NOTE]: 'Yarım' });
+
+      beforeEach(() => {
+        ask.mockReset();
+        vi.stubGlobal('confirm', ask);
+      });
+
+      it('ask when another campaign is chosen or the page closes', async () => {
+        const { user } = open();
+        await write(user, {});
+        expect(browserAsks()).toBe(false);
+        await user.type(await field(NOTE), 'Yarım');
+        expect(browserAsks()).toBe(true);
+        // Not next to the button that saves only the list.
+        expect(screen.queryByText('Kaydedilmemiş değişiklik var.')).toBeNull();
+
+        ask.mockReturnValue(false);
+        await user.selectOptions(await pick(), 'internship');
+        expect(ask.mock.calls).toEqual([
+          [expect.stringMatching(/kaydedilmemiş değişiklik.*geçmek/)],
+        ]);
+        expect((await field(NOTE)).value).toBe('Yarım');
+
+        ask.mockReturnValue(true);
+        await user.selectOptions(await pick(), 'internship');
+        await screen.findByRole('heading', { name: 'Staj' });
+        expect(browserAsks()).toBe(false);
+      });
+
+      it('do not ask once it is saved', async () => {
+        const { user } = open();
+        await write(user, filled);
+        await send(user);
+        await (await inA()).findByText('Karar: Uygun');
+
+        expect(browserAsks()).toBe(false);
+        await user.selectOptions(await pick(), 'internship');
+        await screen.findByRole('heading', { name: 'Staj' });
+        expect(ask).not.toHaveBeenCalled();
+      });
+
+      it('ask when the shortlist is saved without that company', async () => {
+        const { user } = open();
+        await begin(user);
+        await user.click(await checkbox('A'));
+        ask.mockReturnValue(false);
+        await user.click(await button(saveShortlist));
+        await settle();
+
+        expect(ask.mock.calls).toEqual([
+          [expect.stringMatching(/değerlendirme.*yazdıkların kaybolur/i)],
+        ]);
+        expect(bodiesOf(PUT_SHORTLIST)).toEqual([]);
+        expect((await field(NOTE)).value).toBe('Yarım');
+
+        ask.mockReturnValue(true);
+        await user.click(await button(saveShortlist));
+        await within(await panel()).findByText('Kayıtlı şirket yok.');
+        expect(bodiesOf(PUT_SHORTLIST)).toEqual([{ companyIds: [] }]);
+        expect(browserAsks()).toBe(false);
+      });
+
+      it('do not ask when the shortlist is saved with that company', async () => {
+        const { user } = open();
+        await begin(user);
+        await user.click(await checkbox('B'));
+        await user.click(await button(saveShortlist));
+        await within(await panel()).findByText('B');
+
+        expect(ask).not.toHaveBeenCalled();
+        expect((await field(NOTE)).value).toBe('Yarım');
+        expect(browserAsks()).toBe(true);
+      });
+    });
   });
 
   describe('in a new campaign', () => {

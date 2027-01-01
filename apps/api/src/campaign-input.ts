@@ -46,3 +46,12 @@ export const shortlistSchema = z.strictObject({
   companyIds: z.array(z.uuid()),
 });
 export type Shortlist = z.infer<typeof shortlistSchema>;
+
+// Nothing is optional: a decision without its basis would look like a fact.
+export const assessmentSchema = z.strictObject({
+  decision: z.enum(['suitable', 'unsuitable', 'undecided']),
+  // httpUrl() would accept a space after the domain.
+  evidenceUrl: text.regex(/^\S*$/, 'Contains a space').pipe(z.httpUrl()),
+  note: text.max(500),
+});
+export type Assessment = z.infer<typeof assessmentSchema>;

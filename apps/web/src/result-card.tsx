@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { CompanyResult } from './api';
 import {
+  DECISIONS,
   describeListing,
   describeMissing,
   describeReason,
@@ -12,10 +13,19 @@ interface Props {
   selected: boolean;
   disabled: boolean;
   onToggle: () => void;
+  // Below everything that is known about the company.
+  children?: ReactNode;
 }
 
-export function ResultCard({ result, selected, disabled, onToggle }: Props) {
+export function ResultCard({
+  result,
+  selected,
+  disabled,
+  onToggle,
+  children,
+}: Props) {
   const { company, offices, sources, matchReasons, unknownConditions } = result;
+  const { assessment } = result;
   const unknown = (required: boolean) =>
     unknownConditions
       .filter(({ condition }) => condition.required === required)
@@ -36,7 +46,7 @@ export function ResultCard({ result, selected, disabled, onToggle }: Props) {
   const listing = sources.find((source) => source.listing)?.listing;
 
   return (
-    <article aria-label={company.name}>
+    <article id={company.id} aria-label={company.name}>
       <h3>
         <label>
           <input
@@ -106,12 +116,31 @@ export function ResultCard({ result, selected, disabled, onToggle }: Props) {
         {listing && (
           <Fact title="Kaynak kaydı" items={describeListing(listing)} />
         )}
+        {assessment && (
+          <Fact
+            title="Kullanıcı değerlendirmesi"
+            items={[
+              `Karar: ${DECISIONS[assessment.decision]}`,
+              <>
+                Dayanak: <WebLink url={assessment.evidenceUrl} />
+              </>,
+              `Not: ${assessment.note}`,
+              <>
+                İnceleme:{' '}
+                <time dateTime={assessment.reviewedAt}>
+                  {new Date(assessment.reviewedAt).toLocaleString('tr-TR')}
+                </time>
+              </>,
+            ]}
+          />
+        )}
       </dl>
+      {children}
     </article>
   );
 }
 
-// The address comes from a source, so it may be anything.
+// The address comes from a source or from the user, so it may be anything.
 function WebLink({ url, name }: { url: string; name?: string }) {
   if (!/^https?:/i.test(url)) return name ? `${name} (${url})` : url;
   return (

@@ -186,7 +186,8 @@ label:has([type='checkbox']) {
 }
 
 input:not([type='checkbox']),
-select {
+select,
+textarea {
   width: 100%;
   min-height: 2.5rem;
   padding: 0.25rem 0.625rem;

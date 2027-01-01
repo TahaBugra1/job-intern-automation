@@ -10,6 +10,8 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 import {
+  type Assessment,
+  assessmentSchema,
   createCampaignSchema,
   type CreateCampaign,
   type Shortlist,
@@ -70,5 +72,14 @@ export class CampaignsController {
   ) {
     await this.shortlistService.replace(id, companyIds);
     return this.shortlist(id);
+  }
+
+  @Put(':id/shortlist/:companyId/assessment')
+  assess(
+    @Param('id', { schema: z.uuid() }) id: string,
+    @Param('companyId', { schema: z.uuid() }) companyId: string,
+    @Body({ schema: assessmentSchema }) assessment: Assessment,
+  ) {
+    return this.shortlistService.assess(id, companyId, assessment);
   }
 }
