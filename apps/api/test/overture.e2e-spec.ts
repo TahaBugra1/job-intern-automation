@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import dns from 'node:dns';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -380,6 +381,48 @@ describe('companies from Overture', () => {
       );
     });
 
+    it('can stay undecided without a page or a note', async () => {
+      const undecided = { decision: 'undecided' };
+      const shown = {
+        ...undecided,
+        evidenceUrl: null,
+        note: null,
+        reviewedAt: expect.any(String),
+      };
+
+      await assess(campaign, a, undecided).expect(200);
+      expect(await assessmentsIn(campaign)).toEqual([shown, undefined]);
+
+      // Nothing of an earlier assessment is left either.
+      await assess(campaign, a, suitable).expect(200);
+      await assess(campaign, a, undecided).expect(200);
+      expect(await assessmentsIn(campaign)).toEqual([shown, undefined]);
+    });
+
+    it('need no note', async () => {
+      await assess(campaign, a, suitable).expect(200);
+
+      await assess(campaign, a, { ...unsuitable, note: undefined }).expect(200);
+
+      expect((await assessmentsIn(campaign))[0]).toMatchObject({
+        ...unsuitable,
+        note: null,
+      });
+    });
+
+    it('are assessed without a visit to the page', async () => {
+      // Whatever opens a page looks up its host first.
+      const lookup = vi.spyOn(dns, 'lookup');
+      try {
+        await assess(campaign, a, suitable).expect(200);
+        await getResults(campaign);
+
+        expect(lookup.mock.calls.flat()).not.toContain('www.ornek.example');
+      } finally {
+        lookup.mockRestore();
+      }
+    });
+
     it('are assessed for one campaign only', async () => {
       const other = await createCampaign();
       await search(other);
@@ -461,7 +504,6 @@ describe('companies from Overture', () => {
       ['no body', undefined, /expected object/],
       ['no decision', { ...suitable, decision: undefined }, /^decision: /],
       ['no basis', { ...suitable, evidenceUrl: undefined }, /^evidenceUrl: /],
-      ['no note', { ...suitable, note: undefined }, /^note: /],
       [
         'a basis that is not a web page',
         { ...suitable, evidenceUrl: 'javascript:alert(1)' },

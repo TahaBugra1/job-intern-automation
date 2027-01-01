@@ -1,4 +1,4 @@
-import type { SubmitEvent } from 'react';
+import { type SubmitEvent, useState } from 'react';
 import type { Assessment } from '../../api/src/campaign-input';
 import { DECISIONS } from './wording';
 
@@ -18,13 +18,17 @@ export function AssessmentForm({
   onChange,
   onSubmit,
 }: Props) {
+  const [decision, setDecision] = useState<string>(last?.decision ?? '');
+  // The user may have found no page at all.
+  const needsPage = decision !== 'undecided';
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const text = (name: string) => (form.get(name) as string).trim() || null;
     onSubmit({
       decision: form.get('decision') as Assessment['decision'],
-      evidenceUrl: form.get('evidenceUrl') as string,
-      note: form.get('note') as string,
+      evidenceUrl: text('evidenceUrl'),
+      note: text('note'),
     });
   };
 
@@ -40,7 +44,8 @@ export function AssessmentForm({
           <select
             name="decision"
             required
-            defaultValue={last?.decision}
+            value={decision}
+            onChange={(event) => setDecision(event.target.value)}
             disabled={disabled}
           >
             <option value="">Seç…</option>
@@ -52,24 +57,23 @@ export function AssessmentForm({
           </select>
         </label>
         <label>
-          Kararın dayandığı sayfanın adresi
+          Kararın dayandığı sayfanın adresi{!needsPage && ' (isteğe bağlı)'}
           <input
             name="evidenceUrl"
             type="url"
-            required
+            required={needsPage}
             placeholder="https://"
-            defaultValue={last?.evidenceUrl}
+            defaultValue={last?.evidenceUrl ?? ''}
             disabled={disabled}
           />
         </label>
         <label>
-          Kısa not
+          Kısa not (isteğe bağlı)
           <textarea
             name="note"
-            required
             maxLength={500}
             rows={3}
-            defaultValue={last?.note}
+            defaultValue={last?.note ?? ''}
             disabled={disabled}
           />
         </label>

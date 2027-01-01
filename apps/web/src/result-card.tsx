@@ -122,16 +122,21 @@ export function ResultCard({
             items={[
               `Karar: ${DECISIONS[assessment.decision]}`,
               <>
-                Dayanak: <WebLink url={assessment.evidenceUrl} />
+                Dayanak:{' '}
+                {assessment.evidenceUrl ? (
+                  <WebLink url={assessment.evidenceUrl} />
+                ) : (
+                  'belirtilmedi'
+                )}
               </>,
-              `Not: ${assessment.note}`,
+              assessment.note && `Not: ${assessment.note}`,
               <>
                 İnceleme:{' '}
                 <time dateTime={assessment.reviewedAt}>
                   {new Date(assessment.reviewedAt).toLocaleString('tr-TR')}
                 </time>
               </>,
-            ]}
+            ].filter(Boolean)}
           />
         )}
       </dl>

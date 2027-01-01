@@ -835,9 +835,15 @@ describe('real companies', () => {
       evidenceUrl: 'https://www.ornek.example/hakkimizda',
       note: 'Sitede yazılım geliştirdiği yazıyor.',
     } as const;
+    const undecided = {
+      decision: 'undecided',
+      evidenceUrl: null,
+      note: null,
+    } as const;
     const earlier = { ...suitable, reviewedAt: '2027-01-01T12:00:00.000Z' };
     const ADDRESS = 'Kararın dayandığı sayfanın adresi';
     const NOTE = 'Kısa not';
+    const OPTIONAL = ' (isteğe bağlı)';
     const filled = {
       Karar: 'Uygun',
       [ADDRESS]: suitable.evidenceUrl,
@@ -848,7 +854,9 @@ describe('real companies', () => {
     // All of them work in the card of A, because others can have a form as well.
     const inA = async () => within(await card('A'));
     const field = async (label: string) =>
-      (await inA()).getByLabelText<HTMLInputElement>(label);
+      (await inA()).getByLabelText<HTMLInputElement>(
+        (text) => text.replace(OPTIONAL, '') === label,
+      );
     const write = async (user: UserEvent, fields: Record<string, string>) => {
       await user.click((await inA()).getByText(/^(Adayı|Değerlendirmeyi) d/));
       for (const [label, value] of Object.entries(fields)) {
@@ -913,7 +921,7 @@ describe('real companies', () => {
       ]) {
         within(shown).getByText(text);
       }
-      expect(shown.textContent).not.toMatch(/resm[iî]|doğrulandı/i);
+      expect(shown.textContent).not.toMatch(/resm[iî]|doğrulan(dı|mış)/i);
     });
 
     it('can be assessed again, starting from the last assessment', async () => {
@@ -937,11 +945,72 @@ describe('real companies', () => {
       expect((await assessmentOf('A'))!.textContent).not.toMatch(/yazılım/);
     });
 
+    it('can stay undecided without a page or a note', async () => {
+      const { user } = open();
+      await write(user, { Karar: 'Henüz belirsiz' });
+      for (const label of [ADDRESS, NOTE]) {
+        (await inA()).getByLabelText(label + OPTIONAL);
+      }
+      await send(user);
+
+      await (await inA()).findByText('Karar: Henüz belirsiz');
+      expect(bodiesOf(PUT)).toEqual([undecided]);
+      const lines = within((await assessmentOf('A'))!).getAllByRole('listitem');
+      expect(lines.map(({ textContent }) => textContent)).toEqual([
+        'Karar: Henüz belirsiz',
+        'Dayanak: belirtilmedi',
+        expect.stringMatching(/^İnceleme: /),
+      ]);
+
+      // Opened again, the form still needs no page.
+      await write(user, { [NOTE]: 'Sitesi yok.' });
+      await send(user);
+      await (await inA()).findByText('Not: Sitesi yok.');
+      expect(bodiesOf(PUT)[1]).toEqual({ ...undecided, note: 'Sitesi yok.' });
+    });
+
+    it('lose the page and the note when the user removes them', async () => {
+      results.real = [candidate('A', {}, { assessment: earlier })];
+      const { user } = open();
+      await write(user, {
+        Karar: 'Henüz belirsiz',
+        [ADDRESS]: '',
+        [NOTE]: ' ',
+      });
+      await send(user);
+
+      await (await inA()).findByText('Karar: Henüz belirsiz');
+      expect(bodiesOf(PUT)).toEqual([undecided]);
+    });
+
+    it.each([
+      ['Uygun', 'suitable'],
+      ['Uygun değil', 'unsuitable'],
+    ])(
+      'need a page for the decision %s, but no note',
+      async (name, decision) => {
+        const { user } = open();
+        await write(user, { Karar: 'Henüz belirsiz' });
+        await user.selectOptions(await field('Karar'), name);
+        await send(user);
+        await settle();
+        expect(bodiesOf(PUT)).toEqual([]);
+
+        const { evidenceUrl } = suitable;
+        await user.type((await inA()).getByLabelText(ADDRESS), evidenceUrl);
+        await send(user);
+        await (await inA()).findByText(`Karar: ${name}`);
+        expect(bodiesOf(PUT)).toEqual([{ decision, evidenceUrl, note: null }]);
+      },
+    );
+
     it.each([
       ['a decision', { Karar: 'Seç…' }],
-      ['the basis', { Karar: 'Henüz belirsiz', [ADDRESS]: '' }],
       ['a whole address', { [ADDRESS]: 'www.ornek.example' }],
-      ['a note', { Karar: 'Uygun değil', [NOTE]: '' }],
+      [
+        'a whole address, even undecided',
+        { Karar: 'Henüz belirsiz', [ADDRESS]: 'www.ornek.example' },
+      ],
     ])('are not assessed without %s', async (_, change) => {
       const { user } = open();
       await write(user, { ...filled, ...change });

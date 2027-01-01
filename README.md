@@ -76,11 +76,11 @@ Kaynak ve lisans bilgileri (CDLA Permissive 2.0, Apache 2.0) bu kampanyaların s
 
 ### Adayları değerlendirme
 
-Kısa listeye kaydettiğin adayın kartında **Adayı değerlendir** bölümü çıkar. Adayı karttaki bağlantılardan kendin incele, sonra "Uygun", "Uygun değil" ya da "Henüz belirsiz" kararını ver. Kararın dayandığı sayfanın adresi ve en fazla 500 karakterlik bir not zorunludur. Sitesi olmayan adayda baktığın sayfayı, örneğin Overture bağlantısını yazabilirsin. Kararını sonradan değiştirebilirsin.
+Kısa listeye kaydettiğin adayın kartında **Adayı değerlendir** bölümü çıkar. Adayı karttaki bağlantılardan kendin incele, sonra "Uygun", "Uygun değil" ya da "Henüz belirsiz" kararını ver. "Uygun" ve "Uygun değil" için kararın dayandığı sayfanın adresi zorunludur. Hiçbir sayfa bulamadıysan "Henüz belirsiz" kararını adres yazmadan kaydedebilirsin. En fazla 500 karakterlik not her kararda isteğe bağlıdır. Kararını sonradan değiştirebilirsin.
 
 Karar, inceleme zamanıyla birlikte "Kullanıcı değerlendirmesi" diye görünür ve yalnız senin görüşündür:
 
-- Uygulama yazdığın sayfayı açmaz ve kararını denetlemez. "Uygun" dediğin aday da "Doğrulama gerekli" kalır, sektörü ve site adresi doğrulanmış sayılmaz.
+- Yazdığın adres kartta tıklanabilir bir bağlantıdır. Uygulama o sayfayı kendisi açmaz ve kararını denetlemez. "Uygun" dediğin aday da "Doğrulama gerekli" kalır, sektörü ve site adresi doğrulanmış sayılmaz.
 - Değerlendirme tek bir kampanyaya aittir. Aynı aday başka bir kampanyada ayrıca değerlendirilir.
 - Yalnız son karar saklanır. Adayı kısa listeden çıkarmak onu silmez, ama değiştirmek için adayı yeniden listeye kaydetmen gerekir.
 - Overture kaydı sonradan değişirse değerlendirme aynı kalır. Karttaki içe aktarma tarihi inceleme zamanından yeniyse adaya yeniden bak.

@@ -118,8 +118,9 @@ model Assessment {
   companyId   String
   decision    Decision
   /// The page that the decision is based on, as the user gave it. Nothing here opens it.
-  evidenceUrl String
-  note        String
+  /// Only an undecided company may have none.
+  evidenceUrl String?
+  note        String?
   /// Saving again replaces the decision and counts as a new review.
   reviewedAt  DateTime       @updatedAt
   result      CampaignResult @relation(fields: [campaignId, companyId], references: [campaignId, companyId])
