@@ -1,5 +1,5 @@
 import type { Condition } from '../../api/src/campaign-input';
-import type { CompanyResult } from './api';
+import type { CompanyResult, Listing } from './api';
 
 type MatchReason = CompanyResult['matchReasons'][number];
 type UnknownCondition = CompanyResult['unknownConditions'][number];
@@ -24,9 +24,30 @@ const wanted = ({ operator, value }: Condition) =>
 export const describeCondition = (condition: Condition) =>
   `${label(condition)}: ${wanted(condition)} (${condition.required ? 'zorunlu' : 'isteğe bağlı'})`;
 
-export function describeReason(reason: MatchReason) {
-  if (reason.type !== 'condition') {
-    return `${reason.type === 'city' ? 'Şehir' : 'Sektör'}: ${reason.value}`;
+// Why one category of Overture is a better sign than the other: in its taxonomy the first one is
+// a service, the second one only a kind of company office.
+const CATEGORIES: Partial<Record<string, { title: string; sign: string }>> = {
+  software_development: {
+    title: 'Yazılım geliştirme',
+    sign: 'Daha güçlü işaret: Overture şirketin işini yazılım geliştirme diye veriyor. Yine de yanlış olabilir.',
+  },
+  information_technology_company: {
+    title: 'Genel bilişim şirketi',
+    sign: 'Daha zayıf işaret: Overture yalnız bilişim şirketi diyor, ne iş yaptığını söylemiyor. Küçük bir örneklemde ilgisiz kayıtlar burada daha sıktı.',
+  },
+};
+export const describeCategory = (category: string) =>
+  CATEGORIES[category] ?? { title: category, sign: '' };
+
+// An imported company only fits by what Overture says, so each reason tells what that is.
+export function describeReason(reason: MatchReason, imported: boolean) {
+  if (reason.type === 'city') {
+    return `Şehir: ${reason.value}${imported ? ' (Overture adresine göre)' : ''}`;
+  }
+  if (reason.type === 'sector') {
+    return reason.category
+      ? `Sektör: ${reason.value} olabilir (Overture kategorisi: ${reason.category})`
+      : `Sektör: ${reason.value}`;
   }
   const { condition, value } = reason;
   const answer = `${label(condition)}: ${show(value)}`;
@@ -34,6 +55,30 @@ export function describeReason(reason: MatchReason) {
     ? `${answer} (${wanted(condition)})`
     : answer;
 }
+
+// What the source of imported companies never tells. The conditions of the campaign already
+// name some of it.
+export const describeMissing = (conditions: UnknownCondition[]) =>
+  [...labels]
+    .filter(
+      ([key]) => !conditions.some(({ condition }) => condition.key === key),
+    )
+    .map(([, name]) => `${name}: bilinmiyor`);
+
+export const describeListing = (listing: Listing) => [
+  `Sürüm: ${listing.release}`,
+  `Veriyi sağlayan: ${listing.provider}`,
+  `Lisans: ${listing.license ?? 'bilinmiyor'}`,
+  `Sağlayana göre güncelleme: ${
+    listing.updatedOn
+      ? // Without the zone, a date without a time could move to the day before.
+        new Date(listing.updatedOn).toLocaleDateString('tr-TR', {
+          timeZone: 'UTC',
+        })
+      : 'bilinmiyor'
+  }`,
+  `Kayıt kimliği: ${listing.recordId} (şirket sicil numarası değil)`,
+];
 
 export const describeUnknown = ({ condition, values }: UnknownCondition) =>
   `${label(condition)}: ${

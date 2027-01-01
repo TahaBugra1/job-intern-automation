@@ -1,6 +1,11 @@
 import type { ReactNode } from 'react';
 import type { CompanyResult } from './api';
-import { describeReason, describeUnknown } from './wording';
+import {
+  describeListing,
+  describeMissing,
+  describeReason,
+  describeUnknown,
+} from './wording';
 
 interface Props {
   result: CompanyResult;
@@ -15,11 +20,20 @@ export function ResultCard({ result, selected, disabled, onToggle }: Props) {
     unknownConditions
       .filter(({ condition }) => condition.required === required)
       .map(describeUnknown);
+  const sectorIsGuessed = matchReasons.some(
+    (reason) => reason.type === 'sector' && reason.category,
+  );
   const toVerify = [
     !result.identityKnown && 'Kaynaklarda şirket kimliği yok.',
+    sectorIsGuessed &&
+      'Sektör doğrulanmadı, yalnız Overture’ın kategorisine dayanıyor.',
     result.identityConflict && 'Bir kaynak farklı bir kimlik bildirdi.',
+    result.possibleDuplicates.length > 0 &&
+      `Olası tekrar, aynı site adayı: ${result.possibleDuplicates.join(', ')}`,
     ...unknown(true),
   ].filter(Boolean);
+  // At most one, because imported companies are never merged.
+  const listing = sources.find((source) => source.listing)?.listing;
 
   return (
     <article aria-label={company.name}>
@@ -43,36 +57,67 @@ export function ResultCard({ result, selected, disabled, onToggle }: Props) {
       <dl>
         <Fact
           title="Eşleşme nedenleri"
-          items={matchReasons.map(describeReason)}
+          items={matchReasons.map((reason) =>
+            describeReason(reason, listing !== undefined),
+          )}
         />
         <Fact title="Bilinmeyen koşullar" items={unknown(false)} />
+        {listing && (
+          <Fact
+            title="Eksik bilgiler"
+            items={describeMissing(unknownConditions)}
+          />
+        )}
         <Fact
           title="Ofisler"
           items={offices.map(({ city, address }) =>
-            address ? `${city}, ${address}` : city,
+            [city, address ?? (listing && 'adres bilinmiyor')]
+              .filter(Boolean)
+              .join(', '),
           )}
         />
+        {listing && (
+          <Fact
+            title="Doğrulanmamış site adayı"
+            items={[
+              listing.website ? (
+                <WebLink url={listing.website} />
+              ) : (
+                'bilinmiyor'
+              ),
+            ]}
+          />
+        )}
         <Fact
           title="Kaynaklar"
           items={sources.map(({ source, url, checkedAt }) => (
             <>
-              {/* The address comes from the source, so it may be anything. */}
-              {/^https?:/i.test(url) ? (
-                <a href={url} target="_blank" rel="noreferrer">
-                  {source}
-                </a>
-              ) : (
-                `${source} (${url})`
-              )}
-              , kontrol:{' '}
+              <WebLink
+                url={url}
+                name={source === 'overture' ? 'Overture Places' : source}
+              />
+              , {listing ? 'içe aktarma' : 'kontrol'}:{' '}
               <time dateTime={checkedAt}>
                 {new Date(checkedAt).toLocaleDateString('tr-TR')}
               </time>
             </>
           ))}
         />
+        {listing && (
+          <Fact title="Kaynak kaydı" items={describeListing(listing)} />
+        )}
       </dl>
     </article>
+  );
+}
+
+// The address comes from a source, so it may be anything.
+function WebLink({ url, name }: { url: string; name?: string }) {
+  if (!/^https?:/i.test(url)) return name ? `${name} (${url})` : url;
+  return (
+    <a href={url} target="_blank" rel="noreferrer">
+      {name ?? url}
+    </a>
   );
 }
 

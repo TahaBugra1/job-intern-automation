@@ -12,6 +12,7 @@ const internship: Campaign = {
     { key: 'engineerCount', operator: 'gte', value: 10, required: true },
   ],
   resultLimit: 25,
+  source: 'sample',
 };
 const fullTime: Campaign = {
   id: 'full-time',
@@ -20,6 +21,7 @@ const fullTime: Campaign = {
   sectors: ['Lojistik'],
   conditions: [],
   resultLimit: 5,
+  source: 'sample',
 };
 
 const company = (
@@ -43,6 +45,7 @@ const company = (
   verificationRequired: false,
   identityKnown: true,
   identityConflict: false,
+  possibleDuplicates: [],
   ...change,
 });
 const [a, b, c] = ['A', 'B', 'C'].map((name) => company(name));
@@ -277,6 +280,7 @@ describe('a new campaign', () => {
         sectors: ['Yazılım'],
         conditions: [],
         resultLimit: 25,
+        source: 'sample',
       },
     ]);
     // The form is empty again, ready for another campaign.
@@ -580,6 +584,301 @@ describe('results', () => {
       await button(/kaydet/i);
     },
   );
+});
+
+describe('real companies', () => {
+  const real: Campaign = {
+    id: 'real',
+    name: 'Gerçek',
+    cities: ['Ankara'],
+    sectors: ['Yazılım'],
+    conditions: [],
+    resultLimit: 25,
+    source: 'overture',
+  };
+  type Listing = NonNullable<CompanyResult['sources'][number]['listing']>;
+  const candidate = (
+    name: string,
+    { category = 'software_development', ...listing }: Partial<Listing> = {},
+    change: Partial<CompanyResult> = {},
+  ) =>
+    company(name, {
+      offices: [{ city: 'Ankara', address: 'Örnek Cad. 1' }],
+      sources: [
+        {
+          source: 'overture',
+          url: 'https://kayit.example/1',
+          checkedAt: '2026-12-31T09:00:00.000Z',
+          listing: {
+            recordId: 'kayit-1',
+            release: '2026-12-16.0',
+            category,
+            website: 'https://www.ornek.example/',
+            provider: 'meta',
+            license: 'CDLA-Permissive-2.0',
+            updatedOn: '2026-12-07',
+            ...listing,
+          },
+        },
+      ],
+      matchReasons: [
+        { type: 'city', value: 'Ankara' },
+        { type: 'sector', value: 'Yazılım', category },
+      ],
+      verificationRequired: true,
+      identityKnown: false,
+      ...change,
+    });
+  const links = (inside: HTMLElement) =>
+    within(inside)
+      .queryAllByRole<HTMLAnchorElement>('link')
+      .map(({ href }) => href);
+
+  beforeEach(() => {
+    campaigns = [real, internship];
+    results.real = [candidate('A')];
+    shortlists.real = [];
+  });
+
+  it('never stand under the notice for the sample, nor the sample under theirs', async () => {
+    const { user } = open();
+    await card('A');
+    screen.getByText(/Gerçek kayıtlar, doğrulanmış bilgi değil/);
+    expect(screen.queryByText(/Örnek veri, canlı kaynak değil/)).toBeNull();
+    expect(screen.queryByText(/Örnek şirketlerde ara/)).toBeNull();
+
+    await user.selectOptions(await pick(), 'internship');
+    await card('B');
+    screen.getByText(/Örnek veri, canlı kaynak değil/);
+    expect(screen.queryByText(/Gerçek kayıtlar/)).toBeNull();
+  });
+
+  it('show what the source says, and that it is not verified', async () => {
+    open();
+    const shown = await card('A');
+
+    for (const text of [
+      'Ankara, Örnek Cad. 1',
+      'Doğrulama gerekli',
+      'Kaynaklarda şirket kimliği yok.',
+      'Sektör doğrulanmadı, yalnız Overture’ın kategorisine dayanıyor.',
+      'Şehir: Ankara (Overture adresine göre)',
+      'Sektör: Yazılım olabilir (Overture kategorisi: software_development)',
+      'Doğrulanmamış site adayı',
+      'Overture Places',
+      /31\.12\.2026/,
+      'Sürüm: 2026-12-16.0',
+      'Veriyi sağlayan: meta',
+      'Lisans: CDLA-Permissive-2.0',
+      'Sağlayana göre güncelleme: 07.12.2026',
+      'Kayıt kimliği: kayit-1 (şirket sicil numarası değil)',
+    ]) {
+      within(shown).getByText(text);
+    }
+    expect(links(shown)).toEqual([
+      'https://www.ornek.example/',
+      'https://kayit.example/1',
+    ]);
+    // Reading the source on that day has verified nothing.
+    expect(shown.textContent).toMatch(/içe aktarma: 31\.12\.2026/);
+    expect(shown.textContent).not.toMatch(/kontrol|resm[iî]/i);
+  });
+
+  it('stand under their category, with the reason why one is the better sign', async () => {
+    const category = 'information_technology_company';
+    results.real = [
+      candidate('A'),
+      candidate('B'),
+      candidate('C', { category }),
+    ];
+    const { user } = open();
+    await card('C');
+
+    // Both can be seen at the top, without scrolling through all of the first ones.
+    const [better, weaker] = [/Yazılım geliştirme/, /Genel bilişim/].map(
+      (name) => screen.getByRole<HTMLAnchorElement>('link', { name }),
+    );
+    expect(better.closest('li')!.textContent).toMatch(/2 aday.*güçlü işaret/);
+    expect(weaker.closest('li')!.textContent).toMatch(/1 aday.*zayıf işaret/);
+
+    const [first, second] = [better, weaker].map((link) =>
+      document.querySelector<HTMLElement>(link.hash)!,
+    );
+    const inOrder = [...document.querySelectorAll('h2, article')].filter(
+      (one) => one === first || one === second || one.matches('article'),
+    );
+    expect(inOrder).toEqual([
+      first,
+      await card('A'),
+      await card('B'),
+      second,
+      await card('C'),
+    ]);
+
+    // The sample has no categories.
+    await user.selectOptions(await pick(), 'internship');
+    await card('B');
+    expect(screen.queryByRole('link', { name: /aday$/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: '' })).toBeNull();
+  });
+
+  it('say what the source leaves open', async () => {
+    results.real = [
+      candidate(
+        'A',
+        { website: null, license: null, updatedOn: null },
+        { offices: [{ city: 'Ankara', address: null }] },
+      ),
+    ];
+    open();
+    const shown = within(await card('A'));
+
+    const website = shown.getByText('Doğrulanmamış site adayı').parentElement!;
+    within(website).getByText('bilinmiyor');
+    for (const text of [
+      'Ankara, adres bilinmiyor',
+      'Mühendis sayısı: bilinmiyor',
+      'Açık iş ilanı: bilinmiyor',
+      'Lisans: bilinmiyor',
+      'Sağlayana göre güncelleme: bilinmiyor',
+    ]) {
+      shown.getByText(text);
+    }
+  });
+
+  it('say only once that the value of a condition is unknown', async () => {
+    const [condition] = internship.conditions;
+    const unknownConditions = [{ condition, values: [] }];
+    results.real = [candidate('A', {}, { unknownConditions })];
+    open();
+    const shown = within(await card('A'));
+
+    expect(shown.getAllByText(/Mühendis sayısı/)).toHaveLength(1);
+    shown.getByText('Mühendis sayısı: bilinmiyor (istenen: en az 10)');
+    shown.getByText('Açık iş ilanı: bilinmiyor');
+  });
+
+  it('are marked when they may be the same company twice', async () => {
+    results.real = [
+      candidate('A', {}, { possibleDuplicates: ['A Yazılım', 'A Bilişim'] }),
+      candidate('B'),
+    ];
+    open();
+
+    within(await card('A')).getByText(
+      /Olası tekrar.*aynı site adayı.*A Yazılım, A Bilişim/,
+    );
+    expect(within(await card('B')).queryByText(/Olası tekrar/)).toBeNull();
+  });
+
+  it('link to web addresses only', async () => {
+    results.real = [candidate('A', { website: 'javascript:alert(1)' })];
+    open();
+
+    expect(links(await card('A'))).toEqual(['https://kayit.example/1']);
+  });
+
+  it('are called candidates in the outcome of a search', async () => {
+    const path = 'POST /api/campaigns/real/searches';
+    answers[path] = () => ({ matchedTotal: 948, added: 25, limit: 25 });
+    const { user } = open();
+
+    await user.click(await button('Şirket adaylarında ara'));
+
+    await screen.findByText(/948 şirket adayı bulundu, 25 yeni sonuç eklendi/);
+  });
+
+  it('come with the attribution that their licences ask for', async () => {
+    const { user } = open();
+    await card('A');
+
+    const attribution = screen.getByRole('contentinfo');
+    for (const text of [
+      /Overture Maps Foundation, overturemaps\.org/,
+      /Data from Meta/,
+      /Data from Microsoft/,
+      /Data from Foursquare.*Copyright 2024 Foursquare Labs, Inc\. All rights reserved/,
+    ]) {
+      expect(attribution.textContent).toMatch(text);
+    }
+    expect(links(attribution)).toEqual(
+      expect.arrayContaining([
+        'https://overturemaps.org/',
+        'https://cdla.dev/permissive-2-0/',
+        'https://www.apache.org/licenses/LICENSE-2.0',
+        'https://opensource.foursquare.com/places-notice-txt/',
+      ]),
+    );
+
+    await user.selectOptions(await pick(), 'internship');
+    await card('B');
+    expect(screen.queryByRole('contentinfo')).toBeNull();
+  });
+
+  describe('in a new campaign', () => {
+    const cities = () =>
+      screen.getByLabelText<HTMLInputElement>('Şehirler (virgülle ayır)');
+    const sectors = () =>
+      screen.getByLabelText<HTMLInputElement>('Sektörler (virgülle ayır)');
+
+    beforeEach(() => {
+      campaigns = [];
+    });
+
+    it('are called unverified candidates, also before they are chosen', async () => {
+      const { user } = open();
+      const source = await screen.findByLabelText('Kaynak');
+      within(source).getByRole('option', {
+        name: 'Overture Places (doğrulanmamış adaylar)',
+      });
+
+      await user.selectOptions(source, 'overture');
+      screen.getByText(/doğrulanmamış şirket veya yer adaylarıdır/);
+      expect(source.closest('form')!.textContent).not.toMatch(/gerçek/i);
+    });
+
+    it('can only be asked for in Ankara and Yazılım', async () => {
+      const { user } = open();
+      await fill(user, { 'Kampanya adı': 'Gerçek' });
+      await user.selectOptions(screen.getByLabelText('Kaynak'), 'overture');
+      expect(cities().readOnly).toBe(true);
+      expect(sectors().readOnly).toBe(true);
+      await user.click(await button('Kampanyayı oluştur'));
+
+      await screen.findByText(/Gerçek kayıtlar, doğrulanmış bilgi değil/);
+      expect(bodiesOf('POST /api/campaigns')).toEqual([
+        {
+          name: 'Gerçek',
+          cities: ['Ankara'],
+          sectors: ['Yazılım'],
+          conditions: [],
+          resultLimit: 25,
+          source: 'overture',
+        },
+      ]);
+      // The next campaign starts with the sample again.
+      expect(screen.getByLabelText<HTMLSelectElement>('Kaynak').value).toBe(
+        'sample',
+      );
+    });
+
+    it('can be given up again for the sample with any city', async () => {
+      const { user } = open();
+      await user.selectOptions(
+        await screen.findByLabelText('Kaynak'),
+        'overture',
+      );
+      await user.selectOptions(screen.getByLabelText('Kaynak'), 'sample');
+      expect(cities().readOnly).toBe(false);
+      await fill(user, valid);
+      await user.click(await button('Kampanyayı oluştur'));
+
+      await screen.findByRole('heading', { name: 'Yaz stajı' });
+      expect(bodiesOf('POST /api/campaigns')).toMatchObject([
+        { cities: ['İstanbul', 'Ankara'], source: 'sample' },
+      ]);
+    });
+  });
 });
 
 describe('the shortlist', () => {

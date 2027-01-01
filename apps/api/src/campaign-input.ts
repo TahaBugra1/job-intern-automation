@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { simplify } from './office-key.js';
 
 // The web app imports types from here, so keep NestJS and Prisma out.
 
-const text = z
+export const text = z
   .string()
   .trim()
   .min(1)
@@ -16,15 +17,29 @@ const condition = z.discriminatedUnion('operator', [
 ]);
 export type Condition = z.infer<typeof condition>;
 
-// Strict, so a misspelled field is reported instead of ignored.
-export const createCampaignSchema = z.strictObject({
-  name: text,
-  cities: z.array(text).min(1),
-  sectors: z.array(text).min(1),
-  conditions: z.array(condition).default([]),
-  // The database fills in the default of 25.
-  resultLimit: z.int().min(1).max(100).optional(),
-});
+export const createCampaignSchema = z
+  // Strict, so a misspelled field is reported instead of ignored.
+  .strictObject({
+    name: text,
+    cities: z.array(text).min(1),
+    sectors: z.array(text).min(1),
+    conditions: z.array(condition).default([]),
+    // The database fills in the default of 25.
+    resultLimit: z.int().min(1).max(100).optional(),
+    // Here the default is the sample.
+    source: z.enum(['sample', 'overture']).optional(),
+  })
+  // Anything else is not imported yet, so a search would seem to find no such company.
+  .refine(
+    ({ source, cities, sectors }) =>
+      source !== 'overture' ||
+      (cities.every((city) => simplify(city) === 'ankara') &&
+        sectors.every((sector) => simplify(sector) === 'yazilim')),
+    {
+      path: ['source'],
+      message: 'overture has only the city Ankara and the sector Yazılım',
+    },
+  );
 export type CreateCampaign = z.infer<typeof createCampaignSchema>;
 
 export const shortlistSchema = z.strictObject({

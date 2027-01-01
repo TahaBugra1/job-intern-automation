@@ -7,6 +7,9 @@ type Value = NonNullable<Attributes[string]>;
 
 export interface CompanyFacts {
   sector: string;
+  // What a source calls the company, when its sector only follows from that. It can be
+  // wrong, so the match needs verification.
+  category?: string;
   // Of all offices.
   cities: readonly string[];
   // One entry per source, because sources may disagree.
@@ -16,7 +19,8 @@ export interface CompanyFacts {
 }
 
 export type MatchReason =
-  | { type: 'city' | 'sector'; value: string }
+  | { type: 'city'; value: string }
+  | { type: 'sector'; value: string; category?: string }
   | { type: 'condition'; condition: Condition; value: Value };
 
 export interface Match {
@@ -35,6 +39,7 @@ export function evaluateMatch(
   },
   company: CompanyFacts,
 ): Match | null {
+  const { category } = company;
   const cities = namedIn(campaign.cities, company.cities);
   const sectors = namedIn(campaign.sectors, [company.sector]);
   if (cities.length === 0 || sectors.length === 0) return null;
@@ -42,10 +47,17 @@ export function evaluateMatch(
   const match: Match = {
     matchReasons: [
       ...cities.map((value) => ({ type: 'city' as const, value })),
-      ...sectors.map((value) => ({ type: 'sector' as const, value })),
+      ...sectors.map((value) => ({
+        type: 'sector' as const,
+        value,
+        ...(category && { category }),
+      })),
     ],
     unknownConditions: [],
-    verificationRequired: !company.identityKnown || company.identityConflict,
+    verificationRequired:
+      !company.identityKnown ||
+      company.identityConflict ||
+      category !== undefined,
   };
   for (const condition of campaign.conditions) {
     const values = knownValues(company.attributes, condition.key);

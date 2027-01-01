@@ -3,6 +3,7 @@ import type { CreateCampaign } from '../../api/src/campaign-input';
 import { type Campaign, createCampaign, getCampaigns } from './api';
 import { CampaignForm } from './campaign-form';
 import { CampaignView } from './campaign-view';
+import { OvertureAttribution } from './overture-attribution';
 import { useRequest } from './use-request';
 
 // So that a reopened page shows the same campaign and its shortlist.
@@ -59,16 +60,25 @@ export function App() {
     });
   };
   const campaign = campaigns?.find(({ id }) => id === chosenId);
+  const imported = campaign?.source === 'overture';
 
   return (
     <>
       <header>
         <h1>Başvuru asistanı</h1>
       </header>
-      <p className="notice">
-        <strong>Örnek veri, canlı kaynak değil.</strong> Şirketler uydurmadır,
-        kaynak bağlantıları gerçek bir siteye gitmez.
-      </p>
+      {imported ? (
+        <p className="notice">
+          <strong>Gerçek kayıtlar, doğrulanmış bilgi değil.</strong> Şirket
+          adayları Overture Places verisinden gelir. Başvurmadan önce bilgileri
+          kendin kontrol et.
+        </p>
+      ) : (
+        <p className="notice">
+          <strong>Örnek veri, canlı kaynak değil.</strong> Şirketler uydurmadır,
+          kaynak bağlantıları gerçek bir siteye gitmez.
+        </p>
+      )}
       <main>
         {error && (
           <p role="alert">
@@ -113,6 +123,7 @@ export function App() {
           />
         )}
       </main>
+      {imported && <OvertureAttribution />}
     </>
   );
 }

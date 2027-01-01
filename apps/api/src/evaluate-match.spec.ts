@@ -60,6 +60,20 @@ describe('evaluateMatch', () => {
     });
   });
 
+  // Overture calls a producer of rubber parts an IT company.
+  it('takes no sector for certain that only follows from the category of a source', () => {
+    const category = 'information_technology_company';
+
+    expect(evaluateMatch(campaign(), company({ category }))).toEqual({
+      matchReasons: [
+        { type: 'city', value: 'İstanbul' },
+        { type: 'sector', value: 'Yazılım', category },
+      ],
+      unknownConditions: [],
+      verificationRequired: true,
+    });
+  });
+
   it('finds a city and a sector in any spelling', () => {
     const typed = {
       cities: ['istanbul'],

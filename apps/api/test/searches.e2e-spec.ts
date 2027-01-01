@@ -744,6 +744,7 @@ describe('searches and results of a campaign', () => {
             verificationRequired: false,
             identityKnown: true,
             identityConflict: false,
+            possibleDuplicates: [],
             shortlisted: false,
           },
         ],

@@ -1,5 +1,6 @@
-import type { SubmitEvent } from 'react';
+import { type SubmitEvent, useState } from 'react';
 import type { Condition, CreateCampaign } from '../../api/src/campaign-input';
+import type { Campaign } from './api';
 
 interface Props {
   open: boolean;
@@ -9,6 +10,11 @@ interface Props {
 }
 
 export function CampaignForm({ open, pending, error, onSubmit }: Props) {
+  const [source, setSource] = useState<Campaign['source']>('sample');
+  const imported = source === 'overture';
+  // The API refuses anything else for this source.
+  const only = (value: string) =>
+    imported && { defaultValue: value, readOnly: true };
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     onSubmit(readForm(new FormData(event.currentTarget)));
@@ -29,23 +35,50 @@ export function CampaignForm({ open, pending, error, onSubmit }: Props) {
           />
         </label>
         <label>
+          Kaynak
+          <select
+            name="source"
+            value={source}
+            onChange={(event) =>
+              setSource(event.target.value as Campaign['source'])
+            }
+          >
+            <option value="sample">Örnek veri (uydurma şirketler)</option>
+            <option value="overture">
+              Overture Places (doğrulanmamış adaylar)
+            </option>
+          </select>
+        </label>
+        {imported && (
+          <p>
+            Bu kaynaktaki kayıtlar doğrulanmamış şirket veya yer adaylarıdır.
+            Şimdilik yalnız Ankara’da, yazılım veya bilişim kategorisindekiler
+            var. İlk aramadan önce README’deki içe aktarma komutunu çalıştır.
+          </p>
+        )}
+        {/* The keys empty the fields when another source is chosen. */}
+        <label>
           Şehirler (virgülle ayır)
           <input
+            key={source}
             name="cities"
             required
             pattern=".*[^,\s].*"
             title="En az bir şehir yaz."
             placeholder="İstanbul, Ankara"
+            {...only('Ankara')}
           />
         </label>
         <label>
           Sektörler (virgülle ayır)
           <input
+            key={source}
             name="sectors"
             required
             pattern=".*[^,\s].*"
             title="En az bir sektör yaz."
             placeholder="Yazılım"
+            {...only('Yazılım')}
           />
         </label>
         <label>
@@ -138,5 +171,6 @@ function readForm(form: FormData): CreateCampaign {
     sectors: list('sectors'),
     conditions,
     resultLimit: Number(text('resultLimit')),
+    source: text('source') as Campaign['source'],
   };
 }

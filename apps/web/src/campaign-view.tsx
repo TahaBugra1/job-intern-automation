@@ -1,4 +1,10 @@
-import { type RefObject, useCallback, useEffect, useState } from 'react';
+import {
+  Fragment,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useState,
+} from 'react';
 import {
   type Campaign,
   type CompanyList,
@@ -10,7 +16,7 @@ import {
 } from './api';
 import { ResultCard } from './result-card';
 import { useRequest } from './use-request';
-import { describeCondition } from './wording';
+import { describeCategory, describeCondition } from './wording';
 
 interface Props {
   campaign: Campaign;
@@ -23,6 +29,7 @@ interface Props {
 
 export function CampaignView({ campaign, locked, unsavedRef }: Props) {
   const { id } = campaign;
+  const imported = campaign.source === 'overture';
   const [found, setFound] = useState<SearchSummary>();
   const [results, setResults] = useState<CompanyList>();
   const [shortlist, setShortlist] = useState<CompanyList>();
@@ -70,6 +77,15 @@ export function CampaignView({ campaign, locked, unsavedRef }: Props) {
     return () => window.removeEventListener('beforeunload', cancel);
   }, [unsaved]);
 
+  // The API lists one category after the other. The sample companies have none.
+  const groups = [
+    ...Map.groupBy(
+      results?.results ?? [],
+      ({ sources }) =>
+        sources.find(({ listing }) => listing)?.listing?.category ?? '',
+    ),
+  ];
+
   const toggle = (companyId: string) =>
     setDraft(selected.symmetricDifference(new Set([companyId])));
   const save = () =>
@@ -91,12 +107,16 @@ export function CampaignView({ campaign, locked, unsavedRef }: Props) {
           ].join(' · ')}
         </p>
         <button onClick={() => void search()} disabled={busy}>
-          {searching.pending ? 'Aranıyor…' : 'Örnek şirketlerde ara'}
+          {searching.pending
+            ? 'Aranıyor…'
+            : imported
+              ? 'Şirket adaylarında ara'
+              : 'Örnek şirketlerde ara'}
         </button>
         {searching.error && <p role="alert">{searching.error}</p>}
         {found && (
           <output>
-            {`${found.matchedTotal} uygun şirket bulundu, ${found.added} yeni sonuç eklendi.`}
+            {`${found.matchedTotal} ${imported ? 'şirket adayı' : 'uygun şirket'} bulundu, ${found.added} yeni sonuç eklendi.`}
             {found.limitReached &&
               ` Bir aramada en fazla ${found.limit} yeni şirket eklenir. Kalanlar için yeniden ara.`}
           </output>
@@ -114,14 +134,33 @@ export function CampaignView({ campaign, locked, unsavedRef }: Props) {
         <div className="columns">
           <section>
             <h2>{results.total} sonuç</h2>
-            {results.results.map((result) => (
-              <ResultCard
-                key={result.company.id}
-                result={result}
-                selected={selected.has(result.company.id)}
-                disabled={busy}
-                onToggle={() => toggle(result.company.id)}
-              />
+            {imported && (
+              <ul>
+                {groups.map(([category, { length }]) => (
+                  <li key={category}>
+                    <a href={`#${category}`}>
+                      {describeCategory(category).title}: {length} aday
+                    </a>
+                    . {describeCategory(category).sign}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {groups.map(([category, companies]) => (
+              <Fragment key={category}>
+                {category && (
+                  <h2 id={category}>{describeCategory(category).title}</h2>
+                )}
+                {companies.map((result) => (
+                  <ResultCard
+                    key={result.company.id}
+                    result={result}
+                    selected={selected.has(result.company.id)}
+                    disabled={busy}
+                    onToggle={() => toggle(result.company.id)}
+                  />
+                ))}
+              </Fragment>
             ))}
           </section>
           <aside aria-labelledby="shortlist">

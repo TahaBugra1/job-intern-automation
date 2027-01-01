@@ -9,6 +9,8 @@ import type { Condition } from './campaign-input.js';
 import { evaluateMatch, type Match } from './evaluate-match.js';
 import { type Campaign, Prisma } from './generated/prisma/client.js';
 import { officeKey } from './office-key.js';
+import { categoryRank } from './overture-places.js';
+import { findPossibleDuplicates } from './possible-duplicates.js';
 import { PrismaService } from './prisma.service.js';
 import { resolveIdentity } from './resolve-identity.js';
 import {
@@ -46,11 +48,21 @@ export class SearchService {
     });
     if (!campaign) throw new NotFoundException('Campaign not found');
 
+    const imported = campaign.source !== 'sample';
     // Before the transaction, which would otherwise stay open while the source answers.
-    const records = await this.readSource();
+    const records = imported
+      ? await this.readImport(campaign.source)
+      : await this.readSource();
     try {
       return await this.prisma.$transaction(
-        (tx) => store(tx, campaign, records),
+        async (tx) => {
+          // Held until the transaction ends. Companies are shared by all campaigns, so
+          // without it two searches could miss the same company and both create it.
+          await tx.$queryRaw`SELECT pg_advisory_xact_lock(${SEARCH_LOCK_KEY})::text`;
+          return imported
+            ? storeNext(tx, campaign, records)
+            : store(tx, campaign, records);
+        },
         // Includes the time that other searches need first.
         { maxWait: 10_000, timeout: 10_000 },
       );
@@ -72,12 +84,23 @@ export class SearchService {
     }
   }
 
+  private async readImport(source: string) {
+    const last = await this.prisma.sourceImport.findUnique({
+      where: { source },
+    });
+    if (!last) {
+      throw new ConflictException(
+        'No companies have been imported yet, see README.md',
+      );
+    }
+    return last.records as unknown as CompanyRecord[];
+  }
+
   async results(campaignId: string, { onlyShortlisted = false } = {}) {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },
       select: {
         results: {
-          where: onlyShortlisted ? { shortlistItem: { isNot: null } } : {},
           orderBy: { companyId: 'asc' },
           include: {
             shortlistItem: true,
@@ -94,8 +117,10 @@ export class SearchService {
                 sourceRecords: {
                   select: {
                     source: true,
+                    externalRecordId: true,
                     url: true,
                     checkedAt: true,
+                    raw: true,
                     conflicts: true,
                   },
                   orderBy: [{ source: 'asc' }, { externalRecordId: 'asc' }],
@@ -108,7 +133,14 @@ export class SearchService {
     });
     if (!campaign) throw new NotFoundException('Campaign not found');
 
-    const results = campaign.results.map((result) => {
+    const duplicates = findPossibleDuplicates(
+      campaign.results.map(({ company: { id, name, sourceRecords } }) => ({
+        id,
+        name,
+        website: listingIn(sourceRecords)?.website ?? null,
+      })),
+    );
+    const all = campaign.results.map((result) => {
       const { identifierScheme, offices, sourceRecords, ...company } =
         result.company;
       // Looked up now, because the result may be older than the conflict.
@@ -116,24 +148,64 @@ export class SearchService {
       return {
         company,
         offices,
-        sources: sourceRecords.map(({ source, url, checkedAt }) => ({
-          source,
-          url,
-          checkedAt,
-        })),
+        sources: sourceRecords.map((record) => {
+          const { source, externalRecordId, url, checkedAt } = record;
+          const listing = listingOf(record);
+          return {
+            source,
+            url,
+            checkedAt,
+            listing: listing && { recordId: externalRecordId, ...listing },
+          };
+        }),
         matchReasons: result.matchReasons,
         unknownConditions: result.unknownConditions,
         verificationRequired: result.verificationRequired || identityConflict,
         identityKnown: identifierScheme !== null,
         identityConflict,
+        possibleDuplicates: duplicates.get(company.id) ?? [],
         shortlisted: result.shortlistItem !== null,
       };
     });
-    // Not in the query: this database sorts by character code, which puts Ç after Z.
-    // Namesakes stay in the order of their ids.
-    results.sort((a, b) => a.company.name.localeCompare(b.company.name, 'tr'));
+    const results = all.filter(
+      ({ shortlisted }) => shortlisted || !onlyShortlisted,
+    );
+    // By category, the better sign first, then by name. Not in the query: this database sorts
+    // by character code, which puts Ç after Z. Namesakes stay in the order of their ids.
+    results.sort(
+      (a, b) =>
+        categoryRank(categoryOf(a)) - categoryRank(categoryOf(b)) ||
+        a.company.name.localeCompare(b.company.name, 'tr'),
+    );
     return { total: results.length, results };
   }
+}
+
+// An import can have many more companies than one search may add, so only the next ones are
+// stored. All of them fit: createCampaignSchema refuses what the import does not cover.
+async function storeNext(
+  tx: Prisma.TransactionClient,
+  campaign: Campaign,
+  records: readonly CompanyRecord[],
+) {
+  const { source, resultLimit } = campaign;
+  const present = await tx.sourceRecord.findMany({
+    where: {
+      source,
+      company: { campaignResults: { some: { campaignId: campaign.id } } },
+    },
+    select: { externalRecordId: true },
+  });
+  const { selected, ...counts } = selectNewResults(
+    new Set(records.map(({ externalRecordId }) => externalRecordId)),
+    new Set(present.map(({ externalRecordId }) => externalRecordId)),
+    resultLimit,
+  );
+  const next = records.filter(({ externalRecordId }) =>
+    selected.includes(externalRecordId),
+  );
+  const stored = await store(tx, campaign, next);
+  return { ...stored, matchedTotal: records.length, ...counts };
 }
 
 async function store(
@@ -141,10 +213,6 @@ async function store(
   campaign: Campaign,
   records: readonly CompanyRecord[],
 ) {
-  // Held until the transaction ends. Companies are shared by all campaigns, so without
-  // it two searches could miss the same company and both create it.
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(${SEARCH_LOCK_KEY})::text`;
-
   // One entry per company, in the order of the source.
   const companyIds = new Set<string>();
   const conflicts: IdentityConflict[] = [];
@@ -182,7 +250,7 @@ async function store(
     limit: campaign.resultLimit,
     limitReached,
     conflicts,
-    source: 'sample',
+    source: campaign.source,
   };
 }
 
@@ -287,6 +355,7 @@ async function findMatches(
       { ...campaign, conditions },
       {
         sector,
+        category: listingIn(sourceRecords)?.category,
         cities: offices.map(({ city }) => city),
         attributes: sourceRecords.map(
           ({ raw }) => (raw as unknown as CompanyRecord).attributes,
@@ -299,6 +368,18 @@ async function findMatches(
   }
   return matches;
 }
+
+const listingOf = ({ raw }: { raw: Prisma.JsonValue }) =>
+  (raw as unknown as CompanyRecord).listing;
+
+// At most one of them has a listing, because imported records have no identity to merge
+// them by.
+const listingIn = (sourceRecords: readonly { raw: Prisma.JsonValue }[]) =>
+  sourceRecords.map(listingOf).find(Boolean);
+
+const categoryOf = (result: {
+  sources: readonly { listing?: { category: string } }[];
+}) => result.sources.find(({ listing }) => listing)?.listing?.category;
 
 function hasConflict(sourceRecords: readonly { conflicts: unknown[] }[]) {
   return sourceRecords.some(({ conflicts }) => conflicts.length > 0);

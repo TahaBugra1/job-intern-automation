@@ -75,7 +75,16 @@ model Campaign {
   resultLimit Int              @default(25)
   /// Campaigns older than this column have the time of its migration.
   createdAt   DateTime         @default(now())
+  /// Where its companies come from: "sample" or the source of an import.
+  source      String           @default("sample")
   results     CampaignResult[]
+}
+
+/// What the last import of a source brought, as a list of CompanyRecord. Replaced as a
+/// whole, so an import that fails changes nothing.
+model SourceImport {
+  source  String @id
+  records Json
 }
 
 model CampaignResult {

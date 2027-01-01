@@ -10,6 +10,20 @@ export interface CompanyRecord {
   checkedAt: string;
   // Campaign conditions refer to these by name. Null means unknown.
   attributes: Record<string, string | number | boolean | null>;
+  // Only from a real source: what else it says. None of it has been verified.
+  listing?: {
+    // Which edition of the source's data.
+    release: string;
+    // In the words of the source.
+    category: string;
+    // It may belong to somebody else.
+    website: string | null;
+    // Who gave the record to the source, and under which licence.
+    provider: string;
+    license: string | null;
+    // A date without a time, such as 2026-12-07.
+    updatedOn: string | null;
+  };
 }
 
 // Invented companies; .example links never lead to a real site.
