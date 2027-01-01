@@ -825,6 +825,18 @@ describe('real companies', () => {
       campaigns = [];
     });
 
+    it('are called unverified candidates, also before they are chosen', async () => {
+      const { user } = open();
+      const source = await screen.findByLabelText('Kaynak');
+      within(source).getByRole('option', {
+        name: 'Overture Places (doğrulanmamış adaylar)',
+      });
+
+      await user.selectOptions(source, 'overture');
+      screen.getByText(/doğrulanmamış şirket veya yer adaylarıdır/);
+      expect(source.closest('form')!.textContent).not.toMatch(/gerçek/i);
+    });
+
     it('can only be asked for in Ankara and Yazılım', async () => {
       const { user } = open();
       await fill(user, { 'Kampanya adı': 'Gerçek' });
@@ -844,6 +856,10 @@ describe('real companies', () => {
           source: 'overture',
         },
       ]);
+      // The next campaign starts with the sample again.
+      expect(screen.getByLabelText<HTMLSelectElement>('Kaynak').value).toBe(
+        'sample',
+      );
     });
 
     it('can be given up again for the sample with any city', async () => {

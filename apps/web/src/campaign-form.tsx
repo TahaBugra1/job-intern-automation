@@ -44,14 +44,16 @@ export function CampaignForm({ open, pending, error, onSubmit }: Props) {
             }
           >
             <option value="sample">Örnek veri (uydurma şirketler)</option>
-            <option value="overture">Overture Places (gerçek kayıtlar)</option>
+            <option value="overture">
+              Overture Places (doğrulanmamış adaylar)
+            </option>
           </select>
         </label>
         {imported && (
           <p>
-            Bu kaynakta şimdilik yalnız Ankara’da, yazılım veya bilişim
-            kategorisindeki kayıtlar var. İlk aramadan önce README’deki içe
-            aktarma komutunu çalıştır.
+            Bu kaynaktaki kayıtlar doğrulanmamış şirket veya yer adaylarıdır.
+            Şimdilik yalnız Ankara’da, yazılım veya bilişim kategorisindekiler
+            var. İlk aramadan önce README’deki içe aktarma komutunu çalıştır.
           </p>
         )}
         {/* The keys empty the fields when another source is chosen. */}

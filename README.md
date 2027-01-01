@@ -2,7 +2,7 @@
 
 İş ve staj başvuruları için şirket bulup kısa liste hazırlayan, kendi bilgisayarında çalışan bir uygulama. Kampanyaya şehir, sektör ve koşulları yazarsın. Uygulama uyan şirketleri eşleşme nedenleri ve kaynaklarıyla gösterir, seçtiklerini o kampanyanın kısa listesine kaydeder.
 
-Kendiliğinden yalnız uygulamanın içindeki örnek verilerle çalışır: şirketler uydurmadır, kaynak bağlantıları gerçek bir siteye gitmez. İstersen Ankara'da, yazılım veya bilişim kategorisindeki [gerçek adayları](#gerçek-şirket-adayları) içe aktarabilirsin. CV ve e-posta özellikleri henüz yok.
+Kendiliğinden yalnız uygulamanın içindeki örnek verilerle çalışır: şirketler uydurmadır, kaynak bağlantıları gerçek bir siteye gitmez. İstersen Overture Places açık verisinden, Ankara'da yazılım veya bilişim kategorisindeki [doğrulanmamış şirket ve yer adaylarını](#doğrulanmamış-şirket-adayları) içe aktarabilirsin. CV ve e-posta özellikleri henüz yok.
 
 ## Kurulum
 
@@ -52,7 +52,7 @@ Uygulama açılırken eksik veritabanı değişikliklerini (migration) uygular, 
 
 `3000` veya `5433` portunu başka bir program kullanıyorsa Docker uygulamayı başlatamaz. O programı kapat ya da `compose.yaml` içinde `127.0.0.1:` ile başlayan satırdaki ilk port numarasını değiştir.
 
-## Gerçek şirket adayları
+## Doğrulanmamış şirket adayları
 
 Adaylar [Overture Places](https://docs.overturemaps.org/guides/places/) açık verisinden gelir ve şimdilik yalnız Ankara'da, yazılım veya bilişim kategorisindeki kayıtları kapsar. Uygulama çalışırken içe aktar:
 
@@ -64,7 +64,7 @@ Sonra yeni bir kampanya oluştur, **Kaynak** alanında "Overture Places" seç ve
 
 Komut yaklaşık 30 MiB indirir ve toplam indirme 200 MiB'ı aşmadan kendini durdurur. Yarıda kalırsa, Overture veri biçimini değiştirdiği için kayıtların önemli bir kısmı okunamazsa ya da aday sayısı son içe aktarmaya göre beşte birden fazla azalmışsa hata verir, önceki adaylar değişmez. Overture ayda bir yeni sürüm yayımlar, komutu yeniden çalıştırınca son sürüm gelir. Kampanyalardaki sonuçlar ve kısa listeler silinmez.
 
-Kayıtlar gerçektir ama doğrulanmamıştır:
+Bu kayıtlar doğrulanmış şirketler değil, doğrulanmamış şirket veya yer adaylarıdır:
 
 - Sektör yalnız Overture'ın kategorisine dayanır ve yanlış olabilir. Listede yazılımla ilgisi olmayan yerler de çıkar. Bu yüzden kart kategoriyi gösterir ve her aday "Doğrulama gerekli" görünür.
 - Site adresi yalnız bir adaydır, şirkete ait olmayabilir.
@@ -107,7 +107,7 @@ npm run build -w apps/web
 
 E2E testleri açık veritabanı ister. Yalnız `basvuru_test` veritabanını kullanır, kampanyalarına dokunmaz. Hiçbir test Overture'a bağlanmaz, uydurma kayıtlar kullanır.
 
-Gerçek adaylar Docker'sız `npm run build -w apps/api` ve ardından `node apps/api/dist/import-overture.js` ile içe aktarılır.
+Overture adayları Docker'sız `npm run build -w apps/api` ve ardından `node apps/api/dist/import-overture.js` ile içe aktarılır.
 
 ## Lisans
 
