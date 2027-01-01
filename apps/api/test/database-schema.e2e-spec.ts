@@ -215,4 +215,27 @@ describe('database schema', () => {
       });
     });
   });
+
+  describe('Assessment', () => {
+    it('rejects a company that is only a result of another campaign', async () => {
+      const company = await createCompany();
+      const first = await createCampaign();
+      const second = await createCampaign();
+      await addResult(first.id, company.id);
+
+      await expect(
+        prisma.assessment.createMany({
+          data: [
+            {
+              campaignId: second.id,
+              companyId: company.id,
+              decision: 'undecided',
+              evidenceUrl: 'https://www.ornek.example/',
+              note: 'Site açılmadı.',
+            },
+          ],
+        }),
+      ).rejects.toMatchObject(FOREIGN_KEY_VIOLATION);
+    });
+  });
 });

@@ -104,6 +104,7 @@ export class SearchService {
           orderBy: { companyId: 'asc' },
           include: {
             shortlistItem: true,
+            assessment: { omit: { campaignId: true, companyId: true } },
             company: {
               select: {
                 id: true,
@@ -165,6 +166,8 @@ export class SearchService {
         identityConflict,
         possibleDuplicates: duplicates.get(company.id) ?? [],
         shortlisted: result.shortlistItem !== null,
+        // Shown as it was saved. It changes nothing above, least of all what is verified.
+        assessment: result.assessment ?? undefined,
       };
     });
     const results = all.filter(

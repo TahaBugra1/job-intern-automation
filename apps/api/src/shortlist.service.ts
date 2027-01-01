@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { Assessment } from './campaign-input.js';
 import { PrismaService } from './prisma.service.js';
 
 @Injectable()
@@ -36,6 +37,27 @@ export class ShortlistService {
         data: wanted.map((companyId) => ({ campaignId, companyId })),
         skipDuplicates: true,
       });
+    });
+  }
+
+  // Not for the sample, whose companies are invented.
+  async assess(campaignId: string, companyId: string, assessment: Assessment) {
+    const id = { campaignId, companyId };
+    const candidate = await this.prisma.shortlistItem.findUnique({
+      where: {
+        campaignId_companyId: id,
+        result: { campaign: { source: { not: 'sample' } } },
+      },
+    });
+    if (!candidate) {
+      throw new NotFoundException(
+        'Not an imported company on the shortlist of this campaign',
+      );
+    }
+    return this.prisma.assessment.upsert({
+      where: { campaignId_companyId: id },
+      create: { ...id, ...assessment },
+      update: assessment,
     });
   }
 }

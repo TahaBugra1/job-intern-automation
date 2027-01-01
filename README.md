@@ -38,7 +38,7 @@ Uygulama ve veritabanı yalnız bu bilgisayardan erişilebilir. Sayfa yalnız `1
 
 Kod değişince iki komutu da çalıştır. Docker Compose'un 2.39'dan eski sürümlerinde tek başına `docker compose up --build`, uygulamayı uyarı vermeden eski kodda bırakabilir.
 
-Kampanyalar ve kısa listeler `basvuru-asistani_pgdata` adlı Docker volume'unda durur. Durdurup yeniden başlatmak onları silmez.
+Kampanyalar, kısa listeler ve değerlendirmeler `basvuru-asistani_pgdata` adlı Docker volume'unda durur. Durdurup yeniden başlatmak onları silmez.
 
 > `docker compose down -v` volume'u, yani kayıtlı bütün verileri siler.
 
@@ -62,7 +62,7 @@ docker compose exec app node dist/import-overture.js
 
 Sonra yeni bir kampanya oluştur, **Kaynak** alanında "Overture Places" seç ve ara. Her arama, kampanyanın sınırı kadar yeni aday ekler. Her beş adayın dördü yazılım geliştirme (`software_development`), biri genel bilişim (`information_technology_company`) kategorisinden gelir. Sayfa ikisini ayrı başlıklarda gösterir ve neden aynı ölçüde güvenilir olmadıklarını yazar.
 
-Komut yaklaşık 30 MiB indirir ve toplam indirme 200 MiB'ı aşmadan kendini durdurur. Yarıda kalırsa, Overture veri biçimini değiştirdiği için kayıtların önemli bir kısmı okunamazsa ya da aday sayısı son içe aktarmaya göre beşte birden fazla azalmışsa hata verir, önceki adaylar değişmez. Overture ayda bir yeni sürüm yayımlar, komutu yeniden çalıştırınca son sürüm gelir. Kampanyalardaki sonuçlar ve kısa listeler silinmez.
+Komut yaklaşık 30 MiB indirir ve toplam indirme 200 MiB'ı aşmadan kendini durdurur. Yarıda kalırsa, Overture veri biçimini değiştirdiği için kayıtların önemli bir kısmı okunamazsa ya da aday sayısı son içe aktarmaya göre beşte birden fazla azalmışsa hata verir, önceki adaylar değişmez. Overture ayda bir yeni sürüm yayımlar, komutu yeniden çalıştırınca son sürüm gelir. Kampanyalardaki sonuçlar, kısa listeler ve değerlendirmeler silinmez.
 
 Bu kayıtlar doğrulanmış şirketler değil, doğrulanmamış şirket veya yer adaylarıdır:
 
@@ -73,6 +73,18 @@ Bu kayıtlar doğrulanmış şirketler değil, doğrulanmamış şirket veya yer
 - Mühendis sayısı ve iş ilanı bu kaynakta yoktur, "bilinmiyor" görünür.
 
 Kaynak ve lisans bilgileri (CDLA Permissive 2.0, Apache 2.0) bu kampanyaların sayfasının altındadır. Veriyi başkalarıyla paylaşacaksan o lisansların koşullarına uy.
+
+### Adayları değerlendirme
+
+Kısa listeye kaydettiğin adayın kartında **Adayı değerlendir** bölümü çıkar. Adayı karttaki bağlantılardan kendin incele, sonra "Uygun", "Uygun değil" ya da "Henüz belirsiz" kararını ver. "Uygun" ve "Uygun değil" için kararın dayandığı sayfanın adresi zorunludur. Hiçbir sayfa bulamadıysan "Henüz belirsiz" kararını adres yazmadan kaydedebilirsin. En fazla 500 karakterlik not her kararda isteğe bağlıdır. Kararını sonradan değiştirebilirsin.
+
+Karar, inceleme zamanıyla birlikte "Kullanıcı değerlendirmesi" diye görünür ve yalnız senin görüşündür:
+
+- Yazdığın adres kartta tıklanabilir bir bağlantıdır. Uygulama o sayfayı kendisi açmaz ve kararını denetlemez. "Uygun" dediğin aday da "Doğrulama gerekli" kalır, sektörü ve site adresi doğrulanmış sayılmaz.
+- Değerlendirme tek bir kampanyaya aittir. Aynı aday başka bir kampanyada ayrıca değerlendirilir.
+- Yalnız son karar saklanır. Adayı kısa listeden çıkarmak onu silmez, ama değiştirmek için adayı yeniden listeye kaydetmen gerekir.
+- Overture kaydı sonradan değişirse değerlendirme aynı kalır. Karttaki içe aktarma tarihi inceleme zamanından yeniyse adaya yeniden bak.
+- Örnek şirketler uydurma olduğu için değerlendirilmez.
 
 ## Geliştirme
 

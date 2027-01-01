@@ -14,8 +14,8 @@ export function App() {
   const [chosenId, setChosenId] = useState(
     () => localStorage.getItem(LAST_CAMPAIGN) ?? undefined,
   );
-  // Whether the open campaign has changes in its shortlist that are not saved. A ref,
-  // because it is only read when the user does something.
+  // Whether the open campaign has changes that are not saved. A ref, because it is only
+  // read when the user does something.
   const unsavedRef = useRef(false);
   const { error, run } = useRequest('Kampanyalar yüklenemedi.');
   const creating = useRequest('Kampanya oluşturulamadı.');
@@ -40,7 +40,7 @@ export function App() {
   // Opening another campaign drops the changes that are not saved in this one.
   const mayDropChanges = (question: string) =>
     !unsavedRef.current ||
-    confirm(`Kısa listede kaydedilmemiş değişiklik var. ${question}`);
+    confirm(`Bu kampanyada kaydedilmemiş değişiklik var. ${question}`);
 
   const choose = (id: string) => {
     const agreed = mayDropChanges(

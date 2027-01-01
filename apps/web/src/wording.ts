@@ -1,4 +1,4 @@
-import type { Condition } from '../../api/src/campaign-input';
+import type { Assessment, Condition } from '../../api/src/campaign-input';
 import type { CompanyResult, Listing } from './api';
 
 type MatchReason = CompanyResult['matchReasons'][number];
@@ -38,6 +38,13 @@ const CATEGORIES: Partial<Record<string, { title: string; sign: string }>> = {
 };
 export const describeCategory = (category: string) =>
   CATEGORIES[category] ?? { title: category, sign: '' };
+
+// In the order of the form. None of them says that anything is verified.
+export const DECISIONS: Record<Assessment['decision'], string> = {
+  suitable: 'Uygun',
+  unsuitable: 'Uygun değil',
+  undecided: 'Henüz belirsiz',
+};
 
 // An imported company only fits by what Overture says, so each reason tells what that is.
 export function describeReason(reason: MatchReason, imported: boolean) {
